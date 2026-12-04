@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { db, type RecordEntry, generateId } from '../db/index';
-import { generateDemoData, COMPTES_COL_ID, BUDGETS_COL_ID, getComptesRecords, getBudgetsRecords } from '../db/queries';
+import { generateDemoData, FINANCES_COL_ID, COMPTES_COL_ID, BUDGETS_COL_ID, getComptesRecords, getBudgetsRecords } from '../db/queries';
 import { syncEngine } from '../db/google-drive';
 import BaseSettings from '@bq/theme/BaseSettings.vue';
 import { Plus, X, Edit2, Landmark, Mail, Trash2, Check } from '@lucide/vue';
@@ -116,10 +116,13 @@ const openEditCompte = (item: RecordEntry) => {
 const handleUpdateCompte = async () => {
   if (!editingCompte.value || !formCompte.value.nom.trim()) return;
 
+  const oldCompteName = String(editingCompte.value.data.nom || '').trim();
+  const newCompteName = formCompte.value.nom.trim();
+
   try {
     await db.records.update(editingCompte.value.id!, {
       data: {
-        nom: formCompte.value.nom.trim(),
+        nom: newCompteName,
         type: formCompte.value.type,
         is_active: formCompte.value.is_active,
         solde_initial: Number(editingCompte.value.data.solde_initial) || 0
@@ -127,12 +130,37 @@ const handleUpdateCompte = async () => {
       updatedAt: Date.now()
     });
 
+    if (oldCompteName && oldCompteName !== newCompteName) {
+      const ops = await db.records.where('collectionId').equals(FINANCES_COL_ID).toArray();
+      for (const op of ops) {
+        if (op.deletedAt) continue;
+        let modified = false;
+        const newData = { ...op.data };
+        if (String(newData.compte || '').trim() === oldCompteName) {
+          newData.compte = newCompteName;
+          modified = true;
+        }
+        if (newData.type === 'Interne' && String(newData.partenaire || '').trim() === oldCompteName) {
+          newData.partenaire = newCompteName;
+          modified = true;
+        }
+        if (modified) {
+          await db.records.update(op.id!, {
+            data: newData,
+            updatedAt: Date.now()
+          });
+        }
+      }
+    }
+
     showEditCompteModal.value = false;
     editingCompte.value = null;
+    toast.success('Compte mis à jour !');
     emit('data-updated');
     await loadSettingsData();
   } catch (err) {
     console.error(err);
+    toast.error('Erreur lors de la modification du compte');
   }
 };
 
@@ -191,21 +219,37 @@ const openEditBudgetModal = (item: RecordEntry) => {
 const handleUpdateBudget = async () => {
   if (!editingBudget.value || !formBudget.value.nom.trim()) return;
 
+  const oldName = String(editingBudget.value.data.nom || '').trim();
+  const newName = formBudget.value.nom.trim();
+
   try {
     await db.records.update(editingBudget.value.id!, {
       data: {
-        nom: formBudget.value.nom.trim(),
+        nom: newName,
         plafond_mensuel: Number(formBudget.value.plafond_mensuel) || 0
       },
       updatedAt: Date.now()
     });
 
+    if (oldName && oldName !== newName) {
+      const ops = await db.records.where('collectionId').equals(FINANCES_COL_ID).toArray();
+      const opsToUpdate = ops.filter(r => !r.deletedAt && String(r.data.budget || '').trim() === oldName);
+      for (const op of opsToUpdate) {
+        await db.records.update(op.id!, {
+          'data.budget': newName,
+          updatedAt: Date.now()
+        });
+      }
+    }
+
     showEditBudgetModal.value = false;
     editingBudget.value = null;
+    toast.success('Enveloppe budgétaire mise à jour !');
     emit('data-updated');
     await loadSettingsData();
   } catch (err) {
     console.error(err);
+    toast.error('Erreur lors de la modification de l\'enveloppe');
   }
 };
 

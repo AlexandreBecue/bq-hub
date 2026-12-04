@@ -18,7 +18,7 @@ import {
 import { 
   ShieldAlert, Heart, Calendar, Check, AlertTriangle, Pill, 
   Clock, Package, Plus, Sparkles, FileText, Send, 
-  X, Activity, CheckCircle2
+  X, Activity, CheckCircle2, History
 } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 
@@ -42,7 +42,10 @@ const showPriseModal = ref(false);
 const activeMedForPrise = ref<RecordEntry | null>(null);
 const priseComment = ref('');
 const priseQuantity = ref(1);
+const priseDate = ref('');
 const priseTime = ref('');
+const isRattrapageMode = ref(false);
+const selectedMedIdForRattrapage = ref('');
 
 // Gemini Assistant Modal State
 const showGeminiModal = ref(false);
@@ -73,9 +76,30 @@ onMounted(() => {
 
 const todayStr = computed(() => new Date().toISOString().split('T')[0]);
 
-// Active medications (continuous or cure treatments in progress)
+const getYesterdayStr = (): string => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().split('T')[0];
+};
+
+// All available medications (treatments + pharmacy) for catchup selection
+const allAvailableMeds = computed(() => {
+  return presc.value.filter(p => !p.deletedAt).sort((a, b) => {
+    return String(a.data.nom_medicament || '').localeCompare(String(b.data.nom_medicament || ''));
+  });
+});
+
+// Active medications (continuous or cure treatments in progress and not finished)
 const activeTreatments = computed(() => {
-  return presc.value.filter(p => (p.data.actif === true || p.data.actif === 1) && p.data.type_medicament !== 'Ponctuel' && p.data.type_medicament !== 'Automédication');
+  const today = todayStr.value;
+  return presc.value.filter(p => {
+    const isActif = p.data.actif === true || p.data.actif === 1;
+    if (!isActif) return false;
+    if (p.data.type_medicament === 'Ponctuel' || p.data.type_medicament === 'Automédication') return false;
+    // Si la date de fin est configurée et déjà passée, le traitement est terminé
+    if (p.data.date_fin && p.data.date_fin < today) return false;
+    return true;
+  });
 });
 
 // Ponctual medications (pharmacy / as-needed medicines)
@@ -131,12 +155,43 @@ const formatLastIntake = (lastPrise: RecordEntry | null): string => {
 
 // Open Quick Prise Modal
 const openTakeMedicationModal = (t: RecordEntry) => {
+  isRattrapageMode.value = false;
   activeMedForPrise.value = t;
   priseComment.value = '';
   priseQuantity.value = 1;
+  priseDate.value = todayStr.value;
   const now = new Date();
   priseTime.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   showPriseModal.value = true;
+};
+
+// Open Catch-up / Rattrapage Modal
+const openRattrapageModal = () => {
+  isRattrapageMode.value = true;
+  priseComment.value = 'Rattrapage oubli de prise';
+  priseQuantity.value = 1;
+  priseDate.value = getYesterdayStr();
+  const now = new Date();
+  priseTime.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  
+  if (activeTreatments.value.length > 0) {
+    activeMedForPrise.value = activeTreatments.value[0];
+    selectedMedIdForRattrapage.value = activeTreatments.value[0].id!;
+  } else if (allAvailableMeds.value.length > 0) {
+    activeMedForPrise.value = allAvailableMeds.value[0];
+    selectedMedIdForRattrapage.value = allAvailableMeds.value[0].id!;
+  } else {
+    activeMedForPrise.value = null;
+    selectedMedIdForRattrapage.value = '';
+  }
+  showPriseModal.value = true;
+};
+
+const onRattrapageMedChange = () => {
+  const found = allAvailableMeds.value.find(m => m.id === selectedMedIdForRattrapage.value);
+  if (found) {
+    activeMedForPrise.value = found;
+  }
 };
 
 // Confirm Medication Intake
@@ -145,18 +200,25 @@ const handleConfirmPrise = async () => {
 
   try {
     const t = activeMedForPrise.value;
+    const finalDate = priseDate.value || todayStr.value;
     await logPriseMedicament(
       t.id!,
       t.data.nom_medicament,
       priseQuantity.value,
       priseComment.value,
-      todayStr.value,
+      finalDate,
       priseTime.value
     );
 
-    toast.success(`Prise enregistrée : ${t.data.nom_medicament}`);
+    const isPast = finalDate < todayStr.value;
+    toast.success(
+      isPast 
+        ? `Rattrapage enregistré pour le ${formatToFrenchDate(finalDate)} : ${t.data.nom_medicament}`
+        : `Prise enregistrée : ${t.data.nom_medicament}`
+    );
     showPriseModal.value = false;
     activeMedForPrise.value = null;
+    isRattrapageMode.value = false;
     emit('data-updated');
     await loadData();
   } catch (err) {
@@ -378,8 +440,17 @@ const handleRunGemini = async () => {
         <!-- Pilulier / Active Treatments Card -->
         <div class="card glass mb-4">
           <div class="flex-row justify-between align-center mb-3">
-            <h3 class="font-bold flex-row"><Heart :size="18" class="text-primary" /> Mon pilulier du jour</h3>
-            <span class="text-xs text-muted">{{ activeTreatments.length }} médication(s) en cours</span>
+            <div class="flex-row align-center gap-2">
+              <h3 class="font-bold flex-row"><Heart :size="18" class="text-primary" /> Mon pilulier du jour</h3>
+              <span class="text-xs text-muted">({{ activeTreatments.length }} en cours)</span>
+            </div>
+            <button 
+              @click="openRattrapageModal" 
+              class="btn btn-secondary btn-xs flex-row align-center gap-1"
+              title="Rattraper une prise oubliée (hier ou jour passé)"
+            >
+              <History :size="13" /> Rattraper un oubli
+            </button>
           </div>
           
           <div v-if="isLoading" class="text-center py-3">
@@ -538,22 +609,35 @@ const handleRunGemini = async () => {
       </div>
     </div>
 
-    <!-- Quick Take Medication Modal (Commentaire & Prise) -->
-    <div v-if="showPriseModal && activeMedForPrise" class="modal-overlay">
+    <!-- Quick Take Medication Modal (Commentaire & Prise / Rattrapage) -->
+    <div v-if="showPriseModal" class="modal-overlay">
       <div class="modal-container">
         <div class="modal-header">
           <h3 class="flex-row gap-2">
             <Pill class="text-primary" />
-            Enregistrer une prise : {{ activeMedForPrise.data.nom_medicament }}
+            {{ isRattrapageMode ? 'Saisie manuelle de rattrapage' : `Enregistrer une prise : ${activeMedForPrise?.data.nom_medicament}` }}
           </h3>
-          <button @click="showPriseModal = false" class="modal-close"><X :size="20" /></button>
+          <button @click="showPriseModal = false; isRattrapageMode = false;" class="modal-close"><X :size="20" /></button>
         </div>
         <div class="modal-body">
-          <p class="text-sub text-sm mb-3">
+          <div v-if="isRattrapageMode" class="form-group mb-3">
+            <label>Médication / Traitement à rattraper *</label>
+            <select v-model="selectedMedIdForRattrapage" @change="onRattrapageMedChange" class="select font-bold">
+              <option v-for="m in allAvailableMeds" :key="m.id" :value="m.id">
+                {{ m.data.nom_medicament }} ({{ m.data.posologie }})
+              </option>
+            </select>
+          </div>
+
+          <p v-if="activeMedForPrise" class="text-sub text-sm mb-3">
             Posologie recommandée : <strong>{{ activeMedForPrise.data.posologie }}</strong>
           </p>
 
           <div class="form-grid">
+            <div class="form-group">
+              <label>Date de la prise</label>
+              <input v-model="priseDate" type="date" class="input font-bold" :max="todayStr" />
+            </div>
             <div class="form-group">
               <label>Heure de la prise</label>
               <input v-model="priseTime" type="time" class="input" />
@@ -569,15 +653,15 @@ const handleRunGemini = async () => {
             <input 
               v-model="priseComment" 
               type="text" 
-              placeholder="Ex: Maux de tête violents, douleur dos, poussée de fièvre..." 
+              placeholder="Ex: Oubli hier soir, maux de tête violents, douleur dos..." 
               class="input" 
             />
-            <span class="text-xs text-muted">Ce commentaire permettra d'analyser vos symptômes et d'éclairer les conseils de l'assistant IA.</span>
+            <span class="text-xs text-muted">Ce commentaire permet de rattraper un oubli ou de documenter la cause de la prise pour le suivi médical.</span>
           </div>
         </div>
         <div class="modal-footer flex-row justify-end gap-2 border-top pt-3 mt-4">
-          <button @click="showPriseModal = false" class="btn btn-neutral">Annuler</button>
-          <button @click="handleConfirmPrise" class="btn btn-primary">Valider la prise</button>
+          <button @click="showPriseModal = false; isRattrapageMode = false;" class="btn btn-neutral">Annuler</button>
+          <button @click="handleConfirmPrise" :disabled="!activeMedForPrise" class="btn btn-primary">Valider la prise</button>
         </div>
       </div>
     </div>

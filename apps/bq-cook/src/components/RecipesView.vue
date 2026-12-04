@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { db, generateId, type RecordEntry } from '../db';
-import { RECIPES_COL_ID, getRecipeRecords, getStockRecords } from '../db/queries';
-import { Plus, Trash2, Clock, BookOpen, Utensils, X, Check, Edit2 } from '@lucide/vue';
+import { RECIPES_COL_ID, PLANNING_COL_ID, getRecipeRecords, getStockRecords, runStockAutomations } from '../db/queries';
+import { Plus, Trash2, Clock, BookOpen, Utensils, X, Check, Edit2, Play } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 
 const toast = useToast();
@@ -18,6 +18,17 @@ const formName = ref('');
 const formPrepTime = ref<number | undefined>(15);
 const formCookTime = ref<number | undefined>(20);
 const formIngredients = ref<string[]>([]);
+
+// Consume / Plan Recipe Modal States
+const showConsumeRecipeModal = ref(false);
+const recipeToConsume = ref<RecordEntry | null>(null);
+const consumeTitre = ref('');
+const consumeIngredients = ref<string[]>([]);
+const consumeDate = ref(new Date().toISOString().split('T')[0]);
+const consumeMoment = ref<'Midi' | 'Soir' | 'Autre'>('Midi');
+const consumeStatut = ref<'Consommé' | 'Préparé' | 'Prévu'>('Consommé');
+const consumeConvives = ref(1);
+const consumeCommentaire = ref('');
 
 // Filter out non-food categories (hygiène, bazar, etc.) while preserving any manually selected items
 const isNonFoodCategory = (cat?: string): boolean => {
@@ -111,6 +122,65 @@ const handleDeleteRecipe = async (id: string) => {
     }
 };
 
+const openConsumeRecipeModal = (rec: RecordEntry) => {
+  recipeToConsume.value = rec;
+  consumeTitre.value = rec.data.nom || '';
+  consumeIngredients.value = [...(rec.data.ingredients || [])];
+  consumeDate.value = new Date().toISOString().split('T')[0];
+  consumeMoment.value = 'Midi';
+  consumeStatut.value = 'Consommé';
+  consumeConvives.value = 1;
+  consumeCommentaire.value = '';
+  showConsumeRecipeModal.value = true;
+};
+
+const handleConfirmConsumeRecipe = async () => {
+  if (!consumeTitre.value.trim()) {
+    toast.warning('Le titre du repas est obligatoire.');
+    return;
+  }
+
+  try {
+    const record: RecordEntry = {
+      id: `rec-${generateId()}`,
+      collectionId: PLANNING_COL_ID,
+      data: {
+        date: consumeDate.value,
+        moment: consumeMoment.value,
+        statut: consumeStatut.value,
+        repas: recipeToConsume.value?.id || '',
+        titre: consumeTitre.value.trim(),
+        convives: consumeConvives.value || 1,
+        ingredients_consommes: [...consumeIngredients.value],
+        stock_decremente: false,
+        commentaire: consumeCommentaire.value.trim()
+      },
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    await db.records.add(record);
+
+    if (consumeStatut.value === 'Préparé' || consumeStatut.value === 'Consommé') {
+      await runStockAutomations(record, true);
+    }
+
+    toast.success(
+      consumeStatut.value === 'Consommé'
+        ? `Repas "${consumeTitre.value}" consommé ! Ingrédients décomptés du stock.`
+        : (consumeStatut.value === 'Préparé'
+            ? `Plat "${consumeTitre.value}" préparé et ajouté au planning !`
+            : `Repas "${consumeTitre.value}" planifié !`)
+    );
+
+    showConsumeRecipeModal.value = false;
+    recipeToConsume.value = null;
+    activeRecipe.value = null;
+  } catch (err) {
+    console.error('Erreur consommation recette:', err);
+    toast.error('Erreur lors de l\'enregistrement.');
+  }
+};
+
 const getIngredientNames = (ingIds: string[]) => {
   if (!ingIds || ingIds.length === 0) return 'Aucun ingrédient spécifié';
   return ingIds
@@ -162,7 +232,10 @@ const getIngredientNames = (ingIds: string[]) => {
           <strong>Ingrédients :</strong> {{ getIngredientNames(rec.data.ingredients) }}
         </p>
 
-        <div class="recipe-card-actions flex-row gap-1" @click.stop>
+        <div class="recipe-card-actions flex-row align-center gap-1" @click.stop>
+          <button @click="openConsumeRecipeModal(rec)" class="btn btn-primary btn-xs flex-row align-center gap-1" title="Cuisiner ou consommer cette recette">
+            <Play :size="12" /> Cuisiner
+          </button>
           <button @click="openEditModal(rec)" class="action-btn edit" title="Modifier la recette">
             <Edit2 :size="14" />
           </button>
@@ -201,8 +274,101 @@ const getIngredientNames = (ingIds: string[]) => {
                 </ul>
               </div>
             </div>
+            <div class="modal-footer flex-row justify-between align-center">
+              <button @click="openConsumeRecipeModal(activeRecipe)" class="btn btn-primary btn-sm flex-row align-center gap-1">
+                <Play :size="14" /> Cuisiner ce plat
+              </button>
+              <button @click="activeRecipe = null" class="btn btn-secondary btn-sm">Fermer</button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Consume / Plan from Recipe Modal -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showConsumeRecipeModal && recipeToConsume" class="modal-overlay" @click.self="showConsumeRecipeModal = false">
+          <div class="modal-card card glass fade-in">
+            <div class="modal-header">
+              <h2>Cuisiner / Consommer ce plat</h2>
+              <button @click="showConsumeRecipeModal = false" class="btn-close-modal"><X /></button>
+            </div>
+            <div class="modal-body text-left">
+              <p class="text-sub text-xs mb-3">
+                Basé sur la recette <strong>{{ recipeToConsume.data.nom }}</strong>. Tu peux ajuster librement le titre et les ingrédients ci-dessous.
+              </p>
+
+              <!-- Custom Title -->
+              <div class="form-group mb-3">
+                <label for="consumeRecTitre">Titre du repas (personnalisable) *</label>
+                <input 
+                  id="consumeRecTitre" 
+                  v-model="consumeTitre" 
+                  type="text" 
+                  class="form-control font-bold" 
+                  placeholder="Ex: Pâtes carbonara sans crème" 
+                />
+              </div>
+
+              <div class="form-row">
+                <div class="form-group flex-1">
+                  <label for="consumeRecDate">Date</label>
+                  <input id="consumeRecDate" v-model="consumeDate" type="date" class="form-control" />
+                </div>
+                <div class="form-group flex-1 ml-3">
+                  <label for="consumeRecMoment">Moment</label>
+                  <select id="consumeRecMoment" v-model="consumeMoment" class="form-control">
+                    <option value="Midi">Midi</option>
+                    <option value="Soir">Soir</option>
+                    <option value="Autre">Autre</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row mt-3">
+                <div class="form-group flex-1">
+                  <label for="consumeRecStatut">Statut du repas</label>
+                  <select id="consumeRecStatut" v-model="consumeStatut" class="form-control font-bold">
+                    <option value="Consommé">Consommé (décompte du stock)</option>
+                    <option value="Préparé">Préparé (déjà cuisiné)</option>
+                    <option value="Prévu">Prévu (au planning)</option>
+                  </select>
+                </div>
+                <div class="form-group flex-1 ml-3 col-convives">
+                  <label for="consumeRecConvives">Parts</label>
+                  <input id="consumeRecConvives" v-model.number="consumeConvives" type="number" class="form-control" min="1" />
+                </div>
+              </div>
+
+              <!-- Custom Ingredients selector -->
+              <div class="form-group mt-3">
+                <label>Ingrédients consommés pour cette fois</label>
+                <p class="field-tip">Ajuste la liste des ingrédients réellement utilisés pour ce repas.</p>
+                <div class="ingredients-selection-list">
+                  <label v-for="item in foodStockItems" :key="item.id" class="checkbox-container export-item">
+                    <input type="checkbox" :value="item.id" v-model="consumeIngredients" />
+                    <span class="checkmark"></span>
+                    <span class="label-text">
+                      {{ item.data.nom }} 
+                      <span class="text-sub text-xs">
+                        (Reste : {{ item.data.quantite || 0 }} {{ item.data.unite || 'unité' }})
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group mt-3">
+                <label for="consumeRecComment">Commentaire (optionnel)</label>
+                <input id="consumeRecComment" v-model="consumeCommentaire" type="text" class="form-control" placeholder="Ex: Avec restes de parmesan" />
+              </div>
+            </div>
             <div class="modal-footer">
-              <button @click="activeRecipe = null" class="btn btn-secondary">Fermer</button>
+              <button @click="showConsumeRecipeModal = false" class="btn btn-secondary">Annuler</button>
+              <button @click="handleConfirmConsumeRecipe" class="btn btn-primary">
+                Valider
+              </button>
             </div>
           </div>
         </div>

@@ -660,6 +660,23 @@ const isFieldDisabled = (f: any) => {
   return !f.formula.includes('{' + f.key + '}');
 };
 
+// Helper to check if a collection belongs to bq-bank
+const isBankCollection = (col?: CollectionSchema | null): boolean => {
+  if (!col) return false;
+  const colId = col.id || '';
+  const colName = (col.name || '').toLowerCase();
+  return (
+    colId === 'col-t2scpu7k7' || // FINANCES_COL_ID
+    colId === 'col-c9mpt3s' ||   // COMPTES_COL_ID
+    colId === 'col-b8dg3ts' ||   // BUDGETS_COL_ID
+    colId === 'col-9w4b1v8zp' || // SUGGESTIONS_COL_ID
+    colName.includes('bq-bank') ||
+    colName.includes('finances') ||
+    colName.includes('enveloppes') ||
+    colName.includes('comptes bancaires')
+  );
+};
+
 // --- Record Templates & Automation UI Helpers ---
 
 const loadTemplates = async () => {
@@ -669,7 +686,11 @@ const loadTemplates = async () => {
     templates.value = rawTemps
       .filter(t => !t.deletedAt)
       .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr', { sensitivity: 'base' }));
-    checkAutomatedTemplates();
+    if (!isBankCollection(activeCollection.value)) {
+      checkAutomatedTemplates();
+    } else {
+      activeNotification.value = null;
+    }
   } catch (err) {
     console.error('Erreur lors du chargement des modèles:', err);
   }
@@ -677,7 +698,8 @@ const loadTemplates = async () => {
 
 const checkAutomatedTemplates = () => {
   activeNotification.value = null;
-  if (!activeCollection.value || templates.value.length === 0) return;
+  // Ne pas afficher de rappels de bq-bank dans bq-graph
+  if (!activeCollection.value || isBankCollection(activeCollection.value) || templates.value.length === 0) return;
 
   const today = new Date();
   const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());

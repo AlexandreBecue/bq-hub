@@ -121,3 +121,9 @@ Ces tâches concernent l'homogénéisation de l'expérience utilisateur et de la
 * [x] **bq-cook** : permettre de gérer les restes (préparer un plat pour 4 mais n’en consommer que 2 parts, il en reste donc 2 à consommer qu'on pourrait ajouter au statut "Préparé")
 * [x] **bq-cook** : trier les repas consommés par date/moment
 * [x] **bq-hub** : proposer l'ajout de données dans le google agenda (rdv médicaux, prise de médicaments, repas prévus, entretiens de véhicule, etc.)
+* [x] **bq-bank** : Si on renomme une enveloppe, les opérations passent en “aucun budget” au lieu de s’y adapter
+* [x] **bq-cook** : les recettes ne sont que des templates personnalisables, lorsqu'on choisit de les consommer on doit pouvoir personnaliser les ingrédients (c'est déjà le cas) et le titre
+* [x] **bq-cook** : ajouter gemini pour avoir des idées de repas avec les produits fréquemment achetés, les repas régulièrement consommés, les repas oubliés depuis un moment, etc.
+* [x] **bq-graph** : retirer les rappels de bq-bank
+* [x] **bq-health** : en cas d'oubli de prise de traitement, on ne peut pas se rattraper (ajouter saisie manuelle de rattrapage)
+* [x] **bq-health** : le traitement reste dans le pilulier du jour même lorsqu'il est terminé (date de fin configurée)

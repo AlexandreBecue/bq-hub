@@ -151,8 +151,9 @@ export async function consumeMealWithLeftovers(params: {
   leftoverDate?: string;
   leftoverMoment?: 'Midi' | 'Soir' | 'Autre';
   leftoverComment?: string;
+  titre?: string;
 }) {
-  const { mealRecord, consumedParts, hasLeftovers, leftoverParts, leftoverDate, leftoverMoment, leftoverComment } = params;
+  const { mealRecord, consumedParts, hasLeftovers, leftoverParts, leftoverDate, leftoverMoment, leftoverComment, titre } = params;
   if (!mealRecord || !mealRecord.id) {
     throw new Error('Repas introuvable ou invalide');
   }
@@ -182,16 +183,25 @@ export async function consumeMealWithLeftovers(params: {
     }
   }
 
-  // 2. Update current meal to 'Consommé' with consumed parts
-  await db.records.update(mealRecord.id, {
+  // 2. Update current meal to 'Consommé' with consumed parts and optional updated title
+  const updateData: Record<string, any> = {
     'data.statut': 'Consommé',
     'data.convives': Number(consumedParts) || 1,
     'data.stock_decremente': true,
     updatedAt: Date.now()
-  });
+  };
+  if (titre && titre.trim()) {
+    updateData['data.titre'] = titre.trim();
+  }
+  await db.records.update(mealRecord.id, updateData);
 
   // 3. Create leftover meal as 'Préparé' if requested
   if (hasLeftovers && leftoverParts && Number(leftoverParts) > 0 && leftoverDate) {
+    const baseTitle = (titre && titre.trim()) || mealRecord.data?.titre || '';
+    const leftoverTitle = baseTitle
+      ? (baseTitle.toLowerCase().startsWith('reste') ? baseTitle : `Reste de ${baseTitle}`)
+      : undefined;
+
     const leftoverRecord: RecordEntry = {
       id: `rec-${generateId()}`,
       collectionId: PLANNING_COL_ID,
@@ -199,6 +209,7 @@ export async function consumeMealWithLeftovers(params: {
         date: String(leftoverDate),
         moment: leftoverMoment || 'Midi',
         repas: mealRecord.data?.repas || '',
+        titre: leftoverTitle,
         convives: Number(leftoverParts),
         ingredients_consommes: [...rawIngredients],
         statut: 'Préparé',

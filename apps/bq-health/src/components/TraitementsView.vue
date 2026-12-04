@@ -65,9 +65,18 @@ const isPonctuelItem = (p: RecordEntry): boolean => {
 const treatmentsList = computed(() => presc.value.filter(p => !isPonctuelItem(p)));
 const ponctuelsList = computed(() => presc.value.filter(p => isPonctuelItem(p)));
 
+const todayStr = computed(() => new Date().toISOString().split('T')[0]);
+
+const isTreatmentActive = (p: RecordEntry): boolean => {
+  const isActif = p.data.actif === true || p.data.actif === 1;
+  if (!isActif) return false;
+  if (p.data.date_fin && p.data.date_fin < todayStr.value) return false;
+  return true;
+};
+
 // Segment treatments into active vs finished (ponctuels are never active)
-const treatmentsActive = computed(() => treatmentsList.value.filter(p => p.data.actif === true || p.data.actif === 1));
-const treatmentsFinished = computed(() => treatmentsList.value.filter(p => p.data.actif === false || p.data.actif === 0));
+const treatmentsActive = computed(() => treatmentsList.value.filter(p => isTreatmentActive(p)));
+const treatmentsFinished = computed(() => treatmentsList.value.filter(p => !isTreatmentActive(p)));
 
 const openAddModal = (type: 'Traitement' | 'Ponctuel' = 'Traitement') => {
   editingPrescId.value = null;
