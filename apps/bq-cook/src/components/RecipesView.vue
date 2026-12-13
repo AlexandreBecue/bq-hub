@@ -450,8 +450,9 @@ const getIngredientNames = (ingIds: string[]) => {
   gap: 1.25rem;
 }
 
-.quantity-control { display: flex; align-items: center; gap: 0.4rem; }
-.quantity-control input { min-width: 0; text-align: center; }
+.quantity-control { display: flex; align-items: center; gap: 0.3rem; }
+.quantity-control button { width: 30px; min-width: 30px; height: 34px; padding: 0; justify-content: center; flex: 0 0 30px; }
+.quantity-control input { width: 3.5rem; min-width: 3.5rem; max-width: 3.5rem; flex: 0 0 3.5rem; box-sizing: border-box; padding-left: 0.25rem; padding-right: 0.25rem; text-align: center; }
 
 .recipe-card {
   padding: 1.25rem;

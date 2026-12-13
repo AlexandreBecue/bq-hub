@@ -12,6 +12,9 @@
     "./useToast": "./src/useToast.ts",
     "./calendar": "./src/calendar.ts",
     "./ToastsContainer.vue": "./src/ToastsContainer.vue",
-    "./ReloadPrompt.vue": "./src/ReloadPrompt.vue"
+    "./ReloadPrompt.vue": "./src/ReloadPrompt.vue",
+    "./GeminiSettings.vue": "./src/GeminiSettings.vue",
+    "./GeminiAssistant.vue": "./src/GeminiAssistant.vue",
+    "./gemini": "./src/gemini.ts"
   }
 }

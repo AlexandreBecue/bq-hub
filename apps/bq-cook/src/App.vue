@@ -45,8 +45,8 @@ const triggerDataUpdate = () => {
     <AppHeader appName="bq-cook" appSubtitle="Assistant Culinaire" />
 
     <main class="app-content">
-      <PlanningView v-if="activeTab === 'planning'" :key="'plan-' + viewKey" @data-updated="triggerDataUpdate" />
-      <RecipesView v-else-if="activeTab === 'recipes'" :key="'rec-' + viewKey" @data-updated="triggerDataUpdate" />
+      <PlanningView v-show="activeTab === 'planning'" :key="'plan-' + viewKey" @data-updated="triggerDataUpdate" />
+      <RecipesView v-if="activeTab === 'recipes'" :key="'rec-' + viewKey" @data-updated="triggerDataUpdate" />
       <StocksView v-else-if="activeTab === 'stocks'" :key="'stock-' + viewKey" @data-updated="triggerDataUpdate" />
       <CoursesView v-else-if="activeTab === 'courses'" :key="'course-' + viewKey" @data-updated="triggerDataUpdate" />
       <SettingsView v-else-if="activeTab === 'settings'" :key="'set-' + viewKey" @data-updated="triggerDataUpdate" />

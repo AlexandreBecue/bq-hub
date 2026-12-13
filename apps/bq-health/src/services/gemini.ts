@@ -1,58 +1,24 @@
-/**
- * Gemini AI Medical Assistant Service for bq-health
- */
+/** Gemini AI Medical Assistant Service for bq-health */
+import { getGeminiApiKey as getSharedGeminiApiKey, setGeminiApiKey as setSharedGeminiApiKey, getGeminiModel as getSharedGeminiModel, setGeminiModel as setSharedGeminiModel, listAvailableGeminiModels as listSharedGeminiModels } from '@bq/theme/gemini';
 
 export function getGeminiApiKey(): string {
-  return (
-    localStorage.getItem('bq_health_gemini_api_key') ||
-    localStorage.getItem('bq_gemini_api_key') ||
-    localStorage.getItem('bq_watch_gemini_api_key') ||
-    ''
-  );
+  return getSharedGeminiApiKey();
 }
 
 export function setGeminiApiKey(key: string) {
-  const clean = key.trim();
-  localStorage.setItem('bq_health_gemini_api_key', clean);
-  localStorage.setItem('bq_gemini_api_key', clean); // share with hub
+  setSharedGeminiApiKey(key);
 }
 
 export function getGeminiModel(): string {
-  const model = localStorage.getItem('bq_health_gemini_model') || 'gemini-2.5-flash';
-  return model.replace(/^models\//, '').trim();
+  return getSharedGeminiModel();
 }
 
 export function setGeminiModel(model: string) {
-  const clean = (model || 'gemini-2.5-flash').replace(/^models\//, '').trim();
-  localStorage.setItem('bq_health_gemini_model', clean);
+  setSharedGeminiModel(model);
 }
 
 export async function listAvailableGeminiModels(apiKey?: string): Promise<Array<{ id: string; label: string }>> {
-  const key = apiKey || getGeminiApiKey();
-  if (!key) return [];
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
-    if (!res.ok) {
-      throw new Error(`Erreur récupération modèles (${res.status})`);
-    }
-    const data = await res.json();
-    if (Array.isArray(data.models)) {
-      return data.models
-        .filter((m: any) => m.supportedGenerationMethods?.includes('generateContent'))
-        .map((m: any) => ({
-          id: m.name.replace(/^models\//, ''),
-          label: m.displayName || m.name.replace(/^models\//, '')
-        }));
-    }
-    return [];
-  } catch (err) {
-    console.error('Erreur API Gemini listModels:', err);
-    return [
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Recommandé)' },
-      { id: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' },
-      { id: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' }
-    ];
-  }
+  return listSharedGeminiModels(apiKey);
 }
 
 export interface MedicalContext {

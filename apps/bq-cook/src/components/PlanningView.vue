@@ -4,6 +4,7 @@ import { db, generateId, type RecordEntry } from '../db';
 import { 
   PLANNING_COL_ID, 
   RECIPES_COL_ID,
+  STOCK_COL_ID,
   getPlanningRecords, 
   getRecipeRecords, 
   getStockRecords, 
@@ -24,16 +25,16 @@ import {
   Copy, 
   UtensilsCrossed,
   Sparkles,
-  ChefHat,
   Send,
-  Clock
 } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 import { openGoogleCalendar } from '@bq/theme/calendar';
 import { 
-  getMealSuggestions, 
-  type MealSuggestion, 
-  getGeminiApiKey 
+  chatWithCookAssistant,
+  buildCulinaryContext,
+  type CookAssistantAction,
+  type CookAssistantContext,
+  getGeminiApiKey
 } from '../services/gemini';
 
 const toast = useToast();
@@ -56,21 +57,20 @@ const formRepasId = ref('');
 const formTitre = ref('');
 const formConvives = ref(1);
 const formIngredients = ref<string[]>([]);
+const ingredientSearch = ref('');
 const formCommentaire = ref('');
 
 // Gemini AI Assistant State
 const showGeminiModal = ref(false);
 const geminiPrompt = ref('');
 const geminiLoading = ref(false);
-const geminiCommentary = ref('');
-const geminiSuggestions = ref<MealSuggestion[]>([]);
+const geminiMessages = ref<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
+const pendingGeminiActions = ref<Array<CookAssistantAction & { proposalId: string }>>([]);
 
 const geminiPills = [
-  "🍽️ Qu'est-ce qu'on mange cette semaine ?",
-  "⏳ Repas oubliés à redécouvrir",
-  "🛒 Idées avec mes produits habituels et mon stock",
-  "⚡ Repas express (- de 20 min)",
-  "🥗 Idée légère et équilibrée"
+  'Propose-moi des idées de repas à partir de mon stock et de mes habitudes.',
+  'Quelles recettes n’ai-je pas cuisinées depuis longtemps ?',
+  'Quels ingrédients devrais-je bientôt racheter ?'
 ];
 
 // Filter out non-food categories (hygiène, bazar, etc.) while preserving any manually selected items
@@ -89,9 +89,16 @@ const foodStockItems = computed(() => {
   });
 });
 
+const filteredFoodStockItems = computed(() => {
+  const query = ingredientSearch.value.trim().toLocaleLowerCase();
+  if (!query) return foodStockItems.value;
+  return foodStockItems.value.filter(item => String(item.data.nom || '').toLocaleLowerCase().includes(query));
+});
+
 // Consume Modal & Leftovers States
 const showConsumeModal = ref(false);
 const mealToConsume = ref<RecordEntry | null>(null);
+const consumedPartsInput = ref('1');
 const consumeForm = ref({
   titre: '',
   consumedParts: 1,
@@ -240,6 +247,7 @@ const openAddModal = () => {
   formTitre.value = '';
   formConvives.value = 1;
   formIngredients.value = [];
+  ingredientSearch.value = '';
   formCommentaire.value = '';
   showAddModal.value = true;
 };
@@ -254,6 +262,7 @@ const openEditModal = (rec: RecordEntry) => {
   formConvives.value = Number(rec.data.convives) || 1;
   formCommentaire.value = rec.data.commentaire || '';
   formIngredients.value = [...(rec.data.ingredients_consommes || [])];
+  ingredientSearch.value = '';
   showAddModal.value = true;
 };
 
@@ -268,6 +277,7 @@ const openDuplicateModal = (rec: RecordEntry) => {
   formConvives.value = Number(rec.data.convives) || 1;
   formCommentaire.value = rec.data.commentaire || '';
   formIngredients.value = [...(rec.data.ingredients_consommes || [])];
+  ingredientSearch.value = '';
   showAddModal.value = true;
   toast.info('Repas dupliqué en nouveau projet ! Ajuste la date et enregistre.');
 };
@@ -350,6 +360,7 @@ const handleDeletePlanning = async (id: string) => {
 const openConsumeModal = (rec: RecordEntry) => {
   mealToConsume.value = rec;
   const initial = Number(rec.data.convives) || 1;
+  consumedPartsInput.value = String(initial);
   consumeForm.value.consumedParts = initial;
   consumeForm.value.hasLeftovers = false;
   consumeForm.value.leftoverParts = 0;
@@ -377,16 +388,19 @@ const openConsumeModal = (rec: RecordEntry) => {
 
   const recipeName = getMealTitle(rec);
   consumeForm.value.titre = recipeName;
-  consumeForm.value.leftoverComment = `Reste de ${recipeName}`;
+  consumeForm.value.leftoverComment = String(rec.data.commentaire || '');
   showConsumeModal.value = true;
 };
 
 const onConsumedPartsInput = () => {
   if (!mealToConsume.value) return;
+  if (!consumedPartsInput.value.trim()) return;
   const initial = Number(mealToConsume.value.data.convives) || 1;
-  let val = Number(consumeForm.value.consumedParts) || 1;
+  let val = Number(consumedPartsInput.value);
+  if (!Number.isFinite(val)) return;
   if (val < 1) val = 1;
   if (val > initial) val = initial;
+  consumedPartsInput.value = String(val);
   consumeForm.value.consumedParts = val;
 
   const diff = initial - val;
@@ -399,8 +413,24 @@ const onConsumedPartsInput = () => {
   }
 };
 
+const adjustConsumedParts = (amount: number) => {
+  if (!mealToConsume.value) return;
+  const max = Number(mealToConsume.value.data.convives) || 1;
+  const current = Number(consumedPartsInput.value) || 0;
+  consumedPartsInput.value = String(Math.min(max, Math.max(1, current + amount)));
+  onConsumedPartsInput();
+};
+
 const handleConfirmConsume = async () => {
   if (!mealToConsume.value) return;
+
+  const maxParts = Number(mealToConsume.value.data.convives) || 1;
+  const consumedParts = Number(consumedPartsInput.value);
+  if (!Number.isInteger(consumedParts) || consumedParts < 1 || consumedParts > maxParts) {
+    toast.warning(`Saisis un nombre de parts entre 1 et ${maxParts}.`);
+    return;
+  }
+  consumeForm.value.consumedParts = consumedParts;
 
   if (consumeForm.value.hasLeftovers && consumeForm.value.leftoverParts > 0) {
     if (!consumeForm.value.leftoverDate) {
@@ -413,7 +443,7 @@ const handleConfirmConsume = async () => {
     const rawMeal = toRaw(mealToConsume.value);
     await consumeMealWithLeftovers({
       mealRecord: rawMeal,
-      consumedParts: Number(consumeForm.value.consumedParts) || 1,
+      consumedParts,
       hasLeftovers: Boolean(consumeForm.value.hasLeftovers),
       leftoverParts: Number(consumeForm.value.leftoverParts) || 0,
       leftoverDate: consumeForm.value.leftoverDate,
@@ -456,87 +486,148 @@ const handleAddToCalendar = (rec: RecordEntry) => {
   toast.info('Ouverture de Google Agenda...');
 };
 
-// Gemini AI Suggestions Handlers
 const openGeminiModal = () => {
-  if (!getGeminiApiKey()) {
-    toast.warning('Configure ta clé API Gemini dans les Paramètres pour activer les suggestions.');
-  }
+  if (!getGeminiApiKey()) toast.warning('Configure ta clé API Gemini dans les Paramètres.');
+  geminiMessages.value = [{ role: 'assistant', text: 'Salut ! Je peux suggérer des repas, répondre à tes questions sur tes recettes et tes stocks, ou préparer des changements à valider.' }];
+  pendingGeminiActions.value = [];
+  geminiPrompt.value = '';
   showGeminiModal.value = true;
-  if (geminiSuggestions.value.length === 0 && getGeminiApiKey()) {
-    handleRequestGeminiSuggestions();
-  }
 };
 
-const handleRequestGeminiSuggestions = async (customQuery?: string) => {
+defineExpose({ openGeminiModal });
+
+const buildAssistantContext = async (): Promise<CookAssistantContext> => {
+  const culinaryContext = await buildCulinaryContext();
+  return {
+    stock: stockItems.value.filter(item => item.id).map(item => ({
+      id: item.id!, nom: String(item.data.nom || ''), categorie: item.data.categorie,
+      unite: item.data.unite, quantite: Number(item.data.quantite) || 0,
+      seuil_d_alerte: Number(item.data.seuil_d_alerte) || 0
+    })),
+    recipes: recipes.value.filter(recipe => recipe.id).map(recipe => ({
+      id: recipe.id!, nom: String(recipe.data.nom || ''),
+      ingredients: Array.isArray(recipe.data.ingredients) ? recipe.data.ingredients : [],
+      temps_de_preparation: Number(recipe.data.temps_de_preparation) || 0,
+      temps_de_cuisson: Number(recipe.data.temps_de_cuisson) || 0
+    })),
+    meals: planningList.value.filter(meal => meal.id).slice(0, 100).map(meal => ({
+      id: meal.id!, date: String(meal.data.date || ''), moment: String(meal.data.moment || ''),
+      statut: String(meal.data.statut || ''), titre: String(meal.data.titre || ''),
+      recetteId: String(meal.data.repas || ''),
+      ingredients: Array.isArray(meal.data.ingredients_consommes) ? meal.data.ingredients_consommes : [],
+      convives: Number(meal.data.convives) || 1, commentaire: String(meal.data.commentaire || '')
+    })),
+    frequentProducts: culinaryContext.frequentlyPurchased,
+    pendingProposals: pendingGeminiActions.value.map(({ type, summary, data }) => ({ type, summary, data }))
+  };
+};
+
+const sendGeminiMessage = async (quickMessage?: string) => {
+  const message = (quickMessage || geminiPrompt.value).trim();
+  if (!message) return;
   if (!getGeminiApiKey()) {
     toast.warning('Configure ta clé API Gemini dans les Paramètres.');
     return;
   }
-  const query = customQuery || geminiPrompt.value;
+  const previousMessages = [...geminiMessages.value];
+  geminiMessages.value.push({ role: 'user', text: message });
+  geminiPrompt.value = '';
   geminiLoading.value = true;
   try {
-    const res = await getMealSuggestions(query);
-    geminiCommentary.value = res.commentary;
-    geminiSuggestions.value = res.suggestions;
-    geminiPrompt.value = '';
+    const response = await chatWithCookAssistant(message, previousMessages, await buildAssistantContext());
+    geminiMessages.value.push({ role: 'assistant', text: response.reply });
+    pendingGeminiActions.value.push(...response.actions.map((action, index) => ({
+      ...action,
+      proposalId: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`
+    })));
   } catch (err: any) {
-    console.error('Erreur Gemini suggestions:', err);
-    toast.error(err.message || 'Erreur lors de la génération des suggestions.');
+    console.error('Erreur assistant Gemini bq-cook:', err);
+    toast.error(err.message || 'Erreur lors de la réponse de Gemini.');
+    geminiMessages.value.push({ role: 'assistant', text: 'Je n’ai pas pu traiter cette demande. Tu peux réessayer.' });
   } finally {
     geminiLoading.value = false;
   }
 };
 
-const openAddModalWithSuggestion = (s: MealSuggestion) => {
-  showGeminiModal.value = false;
-  editingPlanningId.value = null;
-  formDate.value = new Date().toISOString().split('T')[0];
-  formMoment.value = 'Midi';
-  formStatut.value = 'Prévu';
-  formRepasId.value = '';
-  formTitre.value = s.titre;
-  formConvives.value = 1;
-  formCommentaire.value = s.description || '';
+const discardGeminiAction = (proposalId: string) => {
+  pendingGeminiActions.value = pendingGeminiActions.value.filter(action => action.proposalId !== proposalId);
+};
 
-  // Try matching ingredients with food stock
-  const matchedIngIds: string[] = [];
-  if (Array.isArray(s.ingredients)) {
-    for (const ingName of s.ingredients) {
-      const lower = ingName.toLowerCase();
-      const found = stockItems.value.find(item => {
-        const itemNom = String(item.data.nom || '').toLowerCase();
-        return itemNom.includes(lower) || lower.includes(itemNom);
-      });
-      if (found && found.id && !matchedIngIds.includes(found.id)) {
-        matchedIngIds.push(found.id);
+const applyGeminiAction = async (action: CookAssistantAction & { proposalId: string }) => {
+  const data = action.data;
+  const validIngredientIds = new Set(stockItems.value.map(item => item.id).filter(Boolean));
+  const validRecipeIds = new Set(recipes.value.map(recipe => recipe.id).filter(Boolean));
+  const checkedIds = (value: unknown) => Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && validIngredientIds.has(id)) : [];
+
+  try {
+    if (action.type === 'create_recipe' || action.type === 'update_recipe') {
+      const target = action.type === 'update_recipe' ? recipes.value.find(recipe => recipe.id === action.targetId) : undefined;
+      if (action.type === 'update_recipe' && !target) throw new Error('La recette ciblée est introuvable. Demande à Gemini de préparer une nouvelle proposition.');
+      const ingredients = checkedIds(data.ingredients);
+      if (Array.isArray(data.ingredients) && ingredients.length !== data.ingredients.length) throw new Error('La proposition référence un ingrédient absent du stock.');
+      const recipeData = {
+        nom: String(data.nom || '').trim(), ingredients,
+        temps_de_preparation: Math.max(0, Number(data.temps_de_preparation) || 0),
+        temps_de_cuisson: Math.max(0, Number(data.temps_de_cuisson) || 0)
+      };
+      if (!recipeData.nom) throw new Error('Le nom de la recette est obligatoire.');
+      if (target?.id) await db.records.update(target.id, { data: { ...target.data, ...recipeData }, updatedAt: Date.now() });
+      else {
+        const now = Date.now();
+        await db.records.add({ id: `rec-${generateId()}`, collectionId: RECIPES_COL_ID, data: recipeData, createdAt: now, updatedAt: now });
+      }
+    } else if (action.type === 'create_ingredient' || action.type === 'update_ingredient') {
+      const target = action.type === 'update_ingredient' ? stockItems.value.find(item => item.id === action.targetId) : undefined;
+      if (action.type === 'update_ingredient' && !target) throw new Error('L’ingrédient ciblé est introuvable.');
+      const ingredientData = {
+        nom: String(data.nom || '').trim(), categorie: String(data.categorie || 'Épicerie Salée'),
+        unite: String(data.unite || 'unité'), quantite: Math.max(0, Number(data.quantite) || 0),
+        seuil_d_alerte: Math.max(0, Number(data.seuil_d_alerte) || 0)
+      };
+      if (!ingredientData.nom) throw new Error('Le nom de l’ingrédient est obligatoire.');
+      if (target?.id) await db.records.update(target.id, { data: { ...target.data, ...ingredientData }, updatedAt: Date.now() });
+      else {
+        const now = Date.now();
+        await db.records.add({ id: `rec-${generateId()}`, collectionId: STOCK_COL_ID, data: { ...ingredientData, date_de_peremption: '' }, createdAt: now, updatedAt: now });
+      }
+    } else {
+      const target = action.type === 'update_meal' ? planningList.value.find(meal => meal.id === action.targetId) : undefined;
+      if (action.type === 'update_meal' && !target) throw new Error('Le repas ciblé est introuvable.');
+      const date = String(data.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('La date du repas est invalide.');
+      const moment = ['Midi', 'Soir', 'Autre'].includes(String(data.moment)) ? String(data.moment) : 'Midi';
+      const statut = ['Prévu', 'Préparé', 'Consommé'].includes(String(data.statut)) ? String(data.statut) : 'Prévu';
+      const recipeId = validRecipeIds.has(String(data.recetteId || '')) ? String(data.recetteId) : '';
+      const selectedRecipe = recipes.value.find(recipe => recipe.id === recipeId);
+      const title = String(data.titre || selectedRecipe?.data.nom || '').trim();
+      if (!title) throw new Error('Le titre du repas est obligatoire.');
+      const ingredients = checkedIds(data.ingredients);
+      if (Array.isArray(data.ingredients) && ingredients.length !== data.ingredients.length) throw new Error('La proposition référence un ingrédient absent du stock.');
+      const mealData = {
+        date, moment, statut, repas: recipeId, titre: title,
+        convives: Math.max(1, Math.round(Number(data.convives) || 1)),
+        ingredients_consommes: ingredients, commentaire: String(data.commentaire || '')
+      };
+      if (target?.id) {
+        await db.records.update(target.id, { data: { ...target.data, ...mealData }, updatedAt: Date.now() });
+        const updated = await db.records.get(target.id);
+        if (updated && (statut === 'Préparé' || statut === 'Consommé')) await runStockAutomations(updated, false);
+      } else {
+        const now = Date.now();
+        const record: RecordEntry = { id: `rec-${generateId()}`, collectionId: PLANNING_COL_ID, data: { ...mealData, stock_decremente: false }, createdAt: now, updatedAt: now };
+        await db.records.add(record);
+        if (statut === 'Préparé' || statut === 'Consommé') await runStockAutomations(record, true);
       }
     }
-  }
-  formIngredients.value = matchedIngIds;
-  showAddModal.value = true;
-  toast.success(`Idée "${s.titre}" prête à planifier !`);
-};
-
-const handleCreateRecipeFromSuggestion = async (s: MealSuggestion) => {
-  try {
-    const ingredientIds = s.ingredients.map(name => stockItems.value.find(item =>
-      String(item.data.nom || '').trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase()
-    )?.id).filter((id): id is string => Boolean(id));
-    const recipe: RecordEntry = {
-      id: `rec-${generateId()}`,
-      collectionId: RECIPES_COL_ID,
-      data: { nom: s.titre, ingredients: ingredientIds, temps_de_preparation: s.tempsPreparation || 15, temps_de_cuisson: 20 },
-      createdAt: Date.now(), updatedAt: Date.now()
-    };
-    await db.records.add(recipe);
-    recipes.value = await getRecipeRecords();
-    toast.success(`Recette « ${s.titre} » ajoutée.`);
-  } catch (err) {
-    console.error('Erreur création recette depuis Gemini:', err);
-    toast.error('Impossible d’ajouter cette recette.');
+    pendingGeminiActions.value = pendingGeminiActions.value.filter(item => item.proposalId !== action.proposalId);
+    geminiMessages.value.push({ role: 'assistant', text: `Proposition validée et appliquée : ${action.summary}` });
+    await loadData();
+    toast.success('Modification appliquée.');
+  } catch (err: any) {
+    console.error('Erreur application action Gemini:', err);
+    toast.error(err.message || 'Impossible d’appliquer cette proposition.');
   }
 };
-
 const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'rupture' | 'N/A' => {
   if (rec.data.statut === 'Consommé' || rec.data.stock_decremente) {
     return 'N/A';
@@ -576,9 +667,7 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
         <p class="desc">Planifie tes repas, gère tes restes et suis la disponibilité de tes stocks</p>
       </div>
       <div class="flex-row align-center gap-2">
-        <button @click="openGeminiModal" class="btn btn-secondary btn-sm flex-row align-center gap-1">
-          <Sparkles :size="14" class="text-secondary" /> Idées de repas (IA)
-        </button>
+
         <button @click="openAddModal" class="btn btn-primary btn-sm">
           <Plus class="btn-icon" /> Planifier un repas
         </button>
@@ -757,18 +846,21 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
 
               <div class="form-group">
                 <label for="consumedPartsInput">Nombre de parts consommées à ce repas</label>
-                <div class="flex-row align-center gap-2 mt-1">
-                  <input 
-                    id="consumedPartsInput" 
-                    v-model.number="consumeForm.consumedParts" 
-                    type="number" 
-                    class="form-control col-convives" 
-                    min="1" 
-                    :max="mealToConsume.data.convives || 1"
-                    @input="onConsumedPartsInput"
-                    @change="onConsumedPartsInput"
-                  />
-                  <span class="text-sub text-xs">
+                <div class="consumed-parts-control mt-1">
+                  <div class="parts-stepper">
+                    <button type="button" class="btn btn-secondary btn-sm" aria-label="Retirer une part consommée" :disabled="Number(consumedPartsInput) <= 1" @click="adjustConsumedParts(-1)">−</button>
+                    <input
+                      id="consumedPartsInput"
+                      v-model="consumedPartsInput"
+                      type="number"
+                      class="form-control"
+                      min="1"
+                      :max="mealToConsume.data.convives || 1"
+                      @input="onConsumedPartsInput"
+                    />
+                    <button type="button" class="btn btn-secondary btn-sm" aria-label="Ajouter une part consommée" :disabled="Number(consumedPartsInput) >= (Number(mealToConsume.data.convives) || 1)" @click="adjustConsumedParts(1)">+</button>
+                  </div>
+                  <span class="text-sub text-xs parts-help">
                     sur {{ mealToConsume.data.convives || 1 }} part{{ (mealToConsume.data.convives || 1) > 1 ? 's' : '' }} préparée(s)
                   </span>
                 </div>
@@ -901,8 +993,9 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
               <div class="form-group mt-3" v-if="formRepasId || formTitre">
                 <label>Ingrédients consommés pour cette fois</label>
                 <p class="field-tip">Ajuste la liste des ingrédients réellement utilisés pour ce repas spécifique.</p>
+                <input v-model="ingredientSearch" type="search" class="form-control mb-2" placeholder="Rechercher un ingrédient…" />
                 <div class="ingredients-selection-list">
-                  <label v-for="item in foodStockItems" :key="item.id" class="checkbox-container export-item">
+                  <label v-for="item in filteredFoodStockItems" :key="item.id" class="checkbox-container export-item">
                     <input type="checkbox" :value="item.id" v-model="formIngredients" />
                     <span class="checkmark"></span>
                     <span class="label-text">
@@ -912,7 +1005,9 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
                       </span>
                     </span>
                   </label>
-                  <p v-if="foodStockItems.length === 0" class="field-tip error-text">Aucun ingrédient alimentaire en stock disponible.</p>
+                  <p v-if="filteredFoodStockItems.length === 0" class="field-tip text-sub">
+                    {{ ingredientSearch ? 'Aucun ingrédient ne correspond à cette recherche.' : 'Aucun ingrédient alimentaire en stock disponible.' }}
+                  </p>
                 </div>
               </div>
 
@@ -940,7 +1035,7 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
             <div class="modal-header">
               <div class="flex-row align-center gap-2">
                 <Sparkles class="text-primary" :size="20" />
-                <h2>Idées de repas (Assistant IA)</h2>
+                <h2>Assistant Gemini</h2>
               </div>
               <button @click="showGeminiModal = false" class="btn-close-modal"><X /></button>
             </div>
@@ -950,87 +1045,43 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
                 Suggestions intelligentes basées sur tes <strong>produits fréquemment achetés</strong>, tes <strong>repas réguliers</strong>, tes <strong>recettes oubliées</strong> et tes <strong>stocks actuels</strong>.
               </p>
 
-              <!-- Quick prompt pills -->
               <div class="quick-pills-row flex-row flex-wrap gap-1 mb-3">
-                <button 
-                  v-for="pill in geminiPills" 
-                  :key="pill" 
-                  @click="handleRequestGeminiSuggestions(pill)" 
-                  class="pill-btn"
-                  :disabled="geminiLoading"
-                >
-                  {{ pill }}
-                </button>
+                <button v-for="pill in geminiPills" :key="pill" @click="sendGeminiMessage(pill)" class="pill-btn" :disabled="geminiLoading">{{ pill }}</button>
               </div>
 
-              <!-- Prompt Input -->
-              <div class="flex-row gap-2 mb-4">
-                <input 
-                  v-model="geminiPrompt" 
-                  type="text" 
-                  class="form-control flex-1" 
-                  placeholder="Ex: J'ai envie de courgettes, ou un plat réconfortant pour ce soir..." 
-                  @keyup.enter="handleRequestGeminiSuggestions()"
-                  :disabled="geminiLoading"
-                />
-                <button 
-                  @click="handleRequestGeminiSuggestions()" 
-                  class="btn btn-primary flex-row align-center gap-1"
-                  :disabled="geminiLoading"
-                >
-                  <Send :size="14" />
-                  <span>Inspirer</span>
-                </button>
-              </div>
-
-              <!-- Loading state -->
-              <div v-if="geminiLoading" class="text-center py-6">
-                <div class="mini-spinner mb-2"></div>
-                <p class="text-sub text-sm">Analyse de tes courses, repas et stocks en cours...</p>
-              </div>
-
-              <!-- Commentary -->
-              <div v-else-if="geminiCommentary" class="gemini-commentary card glass p-3 mb-3">
-                <p class="text-sm font-bold flex-row align-center gap-2">
-                  <ChefHat :size="16" class="text-secondary" />
-                  {{ geminiCommentary }}
-                </p>
-              </div>
-
-              <!-- Suggestions Grid -->
-              <div v-if="!geminiLoading && geminiSuggestions.length > 0" class="suggestions-stack flex-col gap-3">
-                <div 
-                  v-for="(s, idx) in geminiSuggestions" 
-                  :key="idx" 
-                  class="suggestion-item card glass p-3"
-                >
-                  <div class="flex-row justify-between align-start gap-2 mb-1">
-                    <div>
-                      <span class="badge badge-secondary text-xs mb-1">{{ s.typeLabel || s.type }}</span>
-                      <h3 class="font-bold text-base text-primary">{{ s.titre }}</h3>
-                    </div>
-                    <span v-if="s.tempsPreparation" class="text-xs text-muted flex-row align-center gap-1">
-                      <Clock :size="12" /> {{ s.tempsPreparation }} min
-                    </span>
-                  </div>
-
-                  <p class="text-xs text-sub mb-2">{{ s.description }}</p>
-
-                  <div v-if="s.ingredients && s.ingredients.length > 0" class="ingredients-tags flex-row flex-wrap gap-1 mb-3">
-                    <span v-for="ing in s.ingredients" :key="ing" class="badge badge-neutral text-xs">
-                      {{ ing }}
-                    </span>
-                  </div>
-
-                  <div class="flex-row justify-end gap-2 pt-2 border-top">
-                    <button @click="handleCreateRecipeFromSuggestion(s)" class="btn btn-secondary btn-xs flex-row align-center gap-1">
-                      <Plus :size="12" /> Ajouter aux recettes
-                    </button>
-                    <button @click="openAddModalWithSuggestion(s)" class="btn btn-primary btn-xs flex-row align-center gap-1">
-                      <Calendar :size="12" /> Planifier ce repas
-                    </button>
-                  </div>
+              <div v-if="geminiMessages.length" class="cook-assistant-thread mb-3">
+                <div v-for="(message, index) in geminiMessages" :key="index" class="cook-assistant-message" :class="message.role">
+                  <strong>{{ message.role === 'user' ? 'Toi' : 'Assistant Gemini' }}</strong>
+                  <p>{{ message.text }}</p>
                 </div>
+              </div>
+
+              <div v-if="pendingGeminiActions.length" class="flex-col gap-3 mb-3">
+                <article v-for="action in pendingGeminiActions" :key="action.proposalId" class="card glass p-3 cook-action-proposal">
+                  <h3 class="font-bold">Proposition à valider</h3>
+                  <p class="text-sm text-sub">{{ action.summary }}</p>
+                  <details class="mt-2">
+                    <summary class="text-xs text-sub cursor-pointer">Vérifier les données proposées</summary>
+                    <pre class="cook-action-data">{{ JSON.stringify(action.data, null, 2) }}</pre>
+                  </details>
+                  <div class="flex-row gap-2 mt-3">
+                    <button @click="applyGeminiAction(action)" class="btn btn-primary btn-sm">Valider et appliquer</button>
+                    <button @click="discardGeminiAction(action.proposalId)" class="btn btn-secondary btn-sm">Refuser</button>
+                  </div>
+                </article>
+              </div>
+
+              <div v-if="geminiLoading" class="text-center py-4">
+                <div class="mini-spinner mb-2"></div>
+                <p class="text-sub text-sm">Gemini prépare sa réponse...</p>
+              </div>
+
+              <div class="form-group">
+                <label for="cookGeminiPrompt">Ton message</label>
+                <textarea id="cookGeminiPrompt" v-model="geminiPrompt" rows="3" class="form-control" placeholder="Demande une idée, un conseil ou une modification de tes données…" :disabled="geminiLoading" @keydown.ctrl.enter="sendGeminiMessage()"></textarea>
+                <button @click="sendGeminiMessage()" class="btn btn-primary flex-row align-center gap-1 mt-2" :disabled="geminiLoading || !geminiPrompt.trim()">
+                  <Send :size="14" /> Envoyer
+                </button>
               </div>
             </div>
 
@@ -1045,6 +1096,42 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
 </template>
 
 <style lang="scss" scoped>
+.cook-assistant-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+.cook-assistant-message {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-white) 3%, transparent);
+
+  &.user {
+    margin-left: 1.5rem;
+    border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+  }
+
+  &.assistant {
+    margin-right: 1.5rem;
+    border-color: color-mix(in srgb, var(--color-secondary) 25%, transparent);
+  }
+
+  p { margin: 0.25rem 0 0; white-space: pre-line; }
+}
+
+.cook-action-data {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  color: var(--text-sub);
+}
+
 .planning-view {
   display: flex;
   flex-direction: column;
@@ -1224,6 +1311,41 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
 .col-convives {
   max-width: 130px;
 }
+
+.consumed-parts-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+}
+
+.parts-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+
+  .btn {
+    width: 30px;
+    min-width: 30px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  input {
+    width: 3.5rem;
+    min-width: 3.5rem;
+    max-width: 3.5rem;
+    flex: 0 0 3.5rem;
+    box-sizing: border-box;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    text-align: center;
+  }
+}
+
+.parts-help { flex: 1 1 100%; }
 
 .planning-actions {
   display: flex;

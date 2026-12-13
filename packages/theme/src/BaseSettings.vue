@@ -4,6 +4,8 @@ import { importDatabase, exportDatabase } from '@bq/db-sync';
 import { 
   Cloud, RefreshCw, LogOut, Download, Upload, Trash2, FileJson, X, Sparkles
 } from '@lucide/vue';
+import GeminiSettings from './GeminiSettings.vue';
+import GeminiAssistant from './GeminiAssistant.vue';
 
 const props = defineProps<{
   db: any;
@@ -267,6 +269,9 @@ const handleClearDatabase = async () => {
         </button>
       </div>
     </div>
+
+    <GeminiSettings />
+    <GeminiAssistant :db="props.db" :app-name="props.exportFileNamePrefix" />
 
     <!-- App-specific slot for custom settings views (e.g. pinned apps or accounts management) -->
     <slot />

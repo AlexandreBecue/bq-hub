@@ -2,6 +2,7 @@ export interface UserProfileConfig {
   name: string;
   preferences: string;
 }
+import { getGeminiApiKey as getSharedGeminiApiKey, setGeminiApiKey as setSharedGeminiApiKey, getGeminiModel as getSharedGeminiModel, setGeminiModel as setSharedGeminiModel } from '@bq/theme/gemini';
 
 const DEFAULT_PROFILE: UserProfileConfig = {
   name: '',
@@ -30,21 +31,19 @@ export function setUserProfile(profile: UserProfileConfig) {
 }
 
 export function getGeminiApiKey(): string {
-  return localStorage.getItem('bq_watch_gemini_api_key') || '';
+  return getSharedGeminiApiKey();
 }
 
 export function setGeminiApiKey(key: string) {
-  localStorage.setItem('bq_watch_gemini_api_key', key.trim());
+  setSharedGeminiApiKey(key);
 }
 
 export function getGeminiModel(): string {
-  const model = localStorage.getItem('bq_watch_gemini_model') || '';
-  return model.replace(/^models\//, '').trim();
+  return getSharedGeminiModel();
 }
 
 export function setGeminiModel(model: string) {
-  const clean = (model || '').replace(/^models\//, '').trim();
-  localStorage.setItem('bq_watch_gemini_model', clean);
+  setSharedGeminiModel(model);
 }
 
 export function getStoredAvailableModels(): Array<{ id: string; label: string }> {

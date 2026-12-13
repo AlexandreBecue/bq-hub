@@ -198,10 +198,6 @@ export async function consumeMealWithLeftovers(params: {
   // 3. Create leftover meal as 'Préparé' if requested
   if (hasLeftovers && leftoverParts && Number(leftoverParts) > 0 && leftoverDate) {
     const baseTitle = (titre && titre.trim()) || mealRecord.data?.titre || '';
-    const leftoverTitle = baseTitle
-      ? (baseTitle.toLowerCase().startsWith('reste') ? baseTitle : `Reste de ${baseTitle}`)
-      : undefined;
-
     const leftoverRecord: RecordEntry = {
       id: `rec-${generateId()}`,
       collectionId: PLANNING_COL_ID,
@@ -209,13 +205,15 @@ export async function consumeMealWithLeftovers(params: {
         date: String(leftoverDate),
         moment: leftoverMoment || 'Midi',
         repas: mealRecord.data?.repas || '',
-        titre: leftoverTitle,
+        titre: baseTitle || 'Repas',
         convives: Number(leftoverParts),
         ingredients_consommes: [...rawIngredients],
         statut: 'Préparé',
         stock_decremente: true, // Marked as already decremented from stock
         is_reste: true,
-        commentaire: leftoverComment ? leftoverComment.trim() : `Reste (${leftoverParts} part${Number(leftoverParts) > 1 ? 's' : ''})`
+        commentaire: leftoverComment !== undefined
+          ? leftoverComment.trim()
+          : `Reste (${leftoverParts} part${Number(leftoverParts) > 1 ? 's' : ''})`
       },
       createdAt: Date.now(),
       updatedAt: Date.now()
