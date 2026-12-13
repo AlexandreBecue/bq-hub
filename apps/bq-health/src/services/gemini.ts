@@ -62,6 +62,57 @@ export interface MedicalContext {
   bloodType?: string;
 }
 
+export interface MedicationActionProposal {
+  nom_medicament: string;
+  posologie: string;
+  motif_habituel: string;
+}
+
+export type MedicationAssistantIntent = 'advice' | 'document' | 'action';
+
+export async function detectMedicationAssistantIntent(request: string): Promise<MedicationAssistantIntent> {
+  const key = getGeminiApiKey();
+  if (!key) throw new Error("Clé d'API Gemini non renseignée.");
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${getGeminiModel()}:generateContent?key=${key}`;
+  const response = await fetch(endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: `Classe cette demande de l'assistant santé dans une seule catégorie : advice (question ou conseil médical/automédication), document (débrief d'un document médical collé), action (demande de création d'une fiche de médicament ponctuel). Réponds uniquement par advice, document ou action. Demande : ${request}` }] }],
+      generationConfig: { temperature: 0 }
+    })
+  });
+  if (!response.ok) throw new Error(`Erreur Gemini (${response.status}).`);
+  const result = await response.json();
+  const intent = String(result.candidates?.[0]?.content?.parts?.[0]?.text || '').trim().toLowerCase();
+  if (intent === 'advice' || intent === 'document' || intent === 'action') return intent;
+  return 'advice';
+}
+
+/** Extract only medication details stated by the user; never invent a dosage. */
+export async function proposeMedicationAction(request: string): Promise<MedicationActionProposal> {
+  const key = getGeminiApiKey();
+  if (!key) throw new Error("Clé d'API Gemini non renseignée.");
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${getGeminiModel()}:generateContent?key=${key}`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: `Tu extrais une demande d'ajout de médicament ponctuel. Retourne uniquement ce JSON: {"nom_medicament":"","posologie":"","motif_habituel":""}. N'invente jamais de médicament, dosage ou indication. Si un élément n'est pas explicitement indiqué, laisse sa valeur vide. Demande utilisateur: ${request}` }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+    })
+  });
+  if (!response.ok) throw new Error(`Erreur Gemini (${response.status}).`);
+  const result = await response.json();
+  const raw = result.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!raw) throw new Error('Gemini n’a pas retourné de proposition exploitable.');
+  const parsed = JSON.parse(raw);
+  return {
+    nom_medicament: String(parsed.nom_medicament || ''),
+    posologie: String(parsed.posologie || ''),
+    motif_habituel: String(parsed.motif_habituel || '')
+  };
+}
+
 /**
  * Ask Gemini for advice on autonomous medication, dosages, and drug-drug interactions
  */

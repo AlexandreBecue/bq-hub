@@ -3,6 +3,7 @@ import { ref, computed, onMounted, toRaw } from 'vue';
 import { db, generateId, type RecordEntry } from '../db';
 import { 
   PLANNING_COL_ID, 
+  RECIPES_COL_ID,
   getPlanningRecords, 
   getRecipeRecords, 
   getStockRecords, 
@@ -516,6 +517,26 @@ const openAddModalWithSuggestion = (s: MealSuggestion) => {
   toast.success(`Idée "${s.titre}" prête à planifier !`);
 };
 
+const handleCreateRecipeFromSuggestion = async (s: MealSuggestion) => {
+  try {
+    const ingredientIds = s.ingredients.map(name => stockItems.value.find(item =>
+      String(item.data.nom || '').trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase()
+    )?.id).filter((id): id is string => Boolean(id));
+    const recipe: RecordEntry = {
+      id: `rec-${generateId()}`,
+      collectionId: RECIPES_COL_ID,
+      data: { nom: s.titre, ingredients: ingredientIds, temps_de_preparation: s.tempsPreparation || 15, temps_de_cuisson: 20 },
+      createdAt: Date.now(), updatedAt: Date.now()
+    };
+    await db.records.add(recipe);
+    recipes.value = await getRecipeRecords();
+    toast.success(`Recette « ${s.titre} » ajoutée.`);
+  } catch (err) {
+    console.error('Erreur création recette depuis Gemini:', err);
+    toast.error('Impossible d’ajouter cette recette.');
+  }
+};
+
 const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'rupture' | 'N/A' => {
   if (rec.data.statut === 'Consommé' || rec.data.stock_decremente) {
     return 'N/A';
@@ -1002,6 +1023,9 @@ const getMealFeasibility = (rec: RecordEntry): 'disponible' | 'partiel' | 'ruptu
                   </div>
 
                   <div class="flex-row justify-end gap-2 pt-2 border-top">
+                    <button @click="handleCreateRecipeFromSuggestion(s)" class="btn btn-secondary btn-xs flex-row align-center gap-1">
+                      <Plus :size="12" /> Ajouter aux recettes
+                    </button>
                     <button @click="openAddModalWithSuggestion(s)" class="btn btn-primary btn-xs flex-row align-center gap-1">
                       <Calendar :size="12" /> Planifier ce repas
                     </button>

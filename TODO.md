@@ -127,3 +127,10 @@ Ces tâches concernent l'homogénéisation de l'expérience utilisateur et de la
 * [x] **bq-graph** : retirer les rappels de bq-bank
 * [x] **bq-health** : en cas d'oubli de prise de traitement, on ne peut pas se rattraper (ajouter saisie manuelle de rattrapage)
 * [x] **bq-health** : le traitement reste dans le pilulier du jour même lorsqu'il est terminé (date de fin configurée)
+* [x] **bq-health** : permettre de saisir une date antérieure pour une prise ponctuelle oubliée
+* [x] **bq-cook** : faire en sorte que Gemini puisse effectuer des actions (ajouter des recettes, des ingrédients, des repas, etc.) *(ajout de recettes à partir des suggestions Gemini)*
+* [x] **bq-cook** : pouvoir chercher des ingrédients lors de la création d'une recette ou d'un repas
+* [x] **bq-cook** : pouvoir modifier les valeurs numériques avec des boutons (dans la popup de consommation, on ne peut pas supprimer la valeur saisie donc il faut double cliquer sur la valeur pour la remplacer par la nouvelle, c'est contraignant)
+* [x] **bq-bank** : on n'affiche que les 8 dernières opérations, c'est peu pratique, il faudrait tout afficher, regrouper par pages de 5
+* [x] **bq-health** : faire en sorte que Gemini puisse effectuer des actions (ajouter une prise ponctuelle par exemple) *(fiche proposée par Gemini, vérifiable et à confirmer avant l'enregistrement)*
+* [x] **bq-health** : regrouper les fonctionnalités d'IA dans un seul bouton d'accès

@@ -22,6 +22,10 @@ const budgets = ref<RecordEntry[]>([]);
 const suggestions = ref<RecordEntry[]>([]);
 const templates = ref<RecordTemplate[]>([]);
 const isLoading = ref(true);
+const operationsPage = ref(1);
+const operationsPerPage = 5;
+const operationsPageCount = computed(() => Math.max(1, Math.ceil(finances.value.length / operationsPerPage)));
+const paginatedFinances = computed(() => finances.value.slice((operationsPage.value - 1) * operationsPerPage, operationsPage.value * operationsPerPage));
 
 // Saisie Form State
 const formOp = ref({
@@ -727,7 +731,7 @@ const handleDeleteFinance = async (id: string) => {
           </div>
 
           <div v-else class="ops-list">
-            <div v-for="op in finances.slice(0, 8)" :key="op.id" class="op-item">
+            <div v-for="op in paginatedFinances" :key="op.id" class="op-item">
               <div class="op-main-row flex-row justify-between">
                 <div class="flex-row">
                   <!-- Type Icon indicator -->
@@ -770,6 +774,11 @@ const handleDeleteFinance = async (id: string) => {
               <div v-if="op.data.commentaire" class="op-comment-row mt-2 border-top pt-2">
                 <span class="text-xs text-muted italic">{{ op.data.commentaire }}</span>
               </div>
+            </div>
+            <div v-if="operationsPageCount > 1" class="flex-row justify-between align-center mt-3">
+              <button class="btn btn-secondary btn-sm" :disabled="operationsPage === 1" @click="operationsPage--">Précédent</button>
+              <span class="text-xs text-muted">Page {{ operationsPage }} / {{ operationsPageCount }}</span>
+              <button class="btn btn-secondary btn-sm" :disabled="operationsPage === operationsPageCount" @click="operationsPage++">Suivant</button>
             </div>
           </div>
         </div>
