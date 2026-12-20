@@ -5,7 +5,8 @@ import {
   getPartiesRecords, 
   formatToFrenchDate 
 } from '../db/queries';
-import { Award, ShieldAlert, ChevronDown, ChevronUp, Trash2, Crown, Edit2, X } from '@lucide/vue';
+import { Award, ShieldAlert, ChevronDown, ChevronUp, Trash2, Crown, Edit2, X, Copy } from '@lucide/vue';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const parties = ref<RecordEntry[]>([]);
 const isLoading = ref(true);
@@ -86,6 +87,11 @@ const handleDeleteParty = async (id: string) => {
     console.error(err);
   }
 };
+
+const handleDuplicateParty = async (party: RecordEntry) => {
+  await duplicateRecord(db, party);
+  await loadData();
+};
 </script>
 
 <template>
@@ -134,6 +140,7 @@ const handleDeleteParty = async (id: string) => {
               <button @click="openEditParty(p)" class="action-btn edit" title="Modifier la partie">
                 <Edit2 :size="14" />
               </button>
+              <button @click="handleDuplicateParty(p)" class="action-btn duplicate" title="Dupliquer la partie"><Copy :size="14" /></button>
               <button @click="handleDeleteParty(p.id!)" class="action-btn delete" title="Supprimer la partie">
                 <Trash2 :size="14" />
               </button>

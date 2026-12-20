@@ -5,7 +5,7 @@ import { getMovies, saveMovie, deleteMovie, getViewingsForMovie, saveViewing, de
 import { getPosterUrl, searchTMDB } from '../services/tmdb';
 import { useToast } from '@bq/theme/useToast';
 import { 
-  Search, Film, Star, Calendar, Trash2, Edit3, Plus, X, Clapperboard, History, Inbox
+  Search, Film, Star, Calendar, Trash2, Edit3, Plus, X, Clapperboard, History, Inbox, Copy
 } from '@lucide/vue';
 import InboxView from './InboxView.vue';
 
@@ -341,6 +341,24 @@ async function handleDeleteMovie(id?: string) {
   }
 }
 
+async function handleDuplicateMovie() {
+  if (!activeMovie.value) return;
+  await saveMovie({ ...activeMovie.value, id: undefined, titre: `${activeMovie.value.titre} (copie)` });
+  toast.success('Film dupliqué dans la bibliothèque.');
+  activeMovie.value = null;
+  await loadData();
+  emit('data-updated');
+}
+
+async function handleDuplicateViewing(viewing: MovieViewing) {
+  if (!activeMovie.value?.id) return;
+  await saveViewing({ ...viewing, id: undefined, movie_id: activeMovie.value.id });
+  toast.success('Visionnage dupliqué.');
+  movieViewings.value = await getViewingsForMovie(activeMovie.value.id);
+  await loadData();
+  emit('data-updated');
+}
+
 function getRatingBadgeClass(note?: number) {
   if (note === undefined || note === null) return '';
   if (note >= 8.5) return 'badge-success';
@@ -595,6 +613,7 @@ function getRatingBadgeClass(note?: number) {
                   <span class="badge">{{ v.support }}</span>
                   <span v-if="v.commentaire" class="viewing-comment">« {{ v.commentaire }} »</span>
                 </div>
+                <button class="action-btn duplicate" @click="handleDuplicateViewing(v)" title="Dupliquer ce visionnage"><Copy :size="14" /></button>
                 <button 
                   v-if="movieViewings.length > 1" 
                   class="btn-delete-viewing" 
@@ -615,6 +634,7 @@ function getRatingBadgeClass(note?: number) {
           <button class="btn btn-secondary btn-sm" @click="openEditCurrent">
             <Edit3 class="btn-icon" /> Modifier
           </button>
+          <button class="btn btn-neutral btn-sm" @click="handleDuplicateMovie"><Copy class="btn-icon" /> Dupliquer</button>
           <button class="btn btn-primary btn-sm" @click="activeMovie = null">
             Fermer
           </button>

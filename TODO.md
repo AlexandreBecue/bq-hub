@@ -134,3 +134,11 @@ Ces tâches concernent l'homogénéisation de l'expérience utilisateur et de la
 * [x] **bq-bank** : on n'affiche que les 8 dernières opérations, c'est peu pratique, il faudrait tout afficher, regrouper par pages de 5
 * [x] **bq-health** : faire en sorte que Gemini puisse effectuer des actions (ajouter une prise ponctuelle par exemple) *(fiche proposée par Gemini, vérifiable et à confirmer avant l'enregistrement)*
 * [x] **bq-health** : regrouper les fonctionnalités d'IA dans un seul bouton d'accès
+* [x] **bq-cloth** : pouvoir créer une tenue type à partir d'une tenue portée
+* [x] **bq-cloth** : sur mobile, le composant "comment ça marche ?" dans la vue "Lessives" devrait être dans une popup à ouvrir en cliquant sur une icone "info" en haut de page. sur format desktop on ne touche à rien.
+* [x] **bq-hub** : le bouton d'accès à l'assistant IA dans les settings est trop caché tout en bas du composant, trouver une meileure position
+* [x] **bq-hub** : pouvoir dupliquer les données (actions de duplication ajoutées aux enregistrements principaux de toutes les apps)
+* [x] **bq-cloth** : l'assistant IA doit pouvoir créer des tenues types en fonction des données (vêtements, tenues portées, etc.). L'assistant utilise désormais un contexte élargi pour bq-cloth, retente les erreurs temporaires et interrompt les requêtes bloquées.
+* [x] **bq-coach** : personnalisation du matériel, du catalogue d’exercices, des sports cardio, du planning hebdomadaire et des modèles de séance
+* [x] **bq-learn** : l'assistant IA peut proposer la création ou la modification de données, à confirmer avant l'enregistrement.
+* [x] **bq-bank** : pouvoir gérer les modèles comme actuellement dans bq-graph

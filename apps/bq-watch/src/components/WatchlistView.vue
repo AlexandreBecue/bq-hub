@@ -5,7 +5,7 @@ import { getMovies, saveMovie, deleteMovie } from '../db/queries';
 import { searchTMDB, getWatchProviders, getPosterUrl } from '../services/tmdb';
 import { useToast } from '@bq/theme/useToast';
 import { 
-  Search, Plus, Bookmark, Tv, Check, Trash2, Film
+  Search, Plus, Bookmark, Tv, Check, Trash2, Film, Copy
 } from '@lucide/vue';
 
 const emit = defineEmits(['data-updated', 'start-debrief']);
@@ -198,6 +198,13 @@ async function handleRemove(id?: string) {
     console.error(err);
     toast.error('Erreur lors du retrait.');
   }
+}
+
+async function handleDuplicateWatchlistItem(item: MovieRecord) {
+  await saveMovie({ ...item, id: undefined, titre: `${item.titre} (copie)`, statut: 'À voir' });
+  toast.success('Film dupliqué dans la Watchlist.');
+  await loadWatchlist();
+  emit('data-updated');
 }
 
 function itemAvailableOnAnyUserSub(item: MovieRecord): boolean {
@@ -405,6 +412,7 @@ const displayList = computed(() => {
             <button class="btn btn-secondary btn-sm" @click="handleRemove(item.id)">
               <Trash2 class="inline-icon" /> Retirer
             </button>
+            <button class="btn btn-neutral btn-sm" @click="handleDuplicateWatchlistItem(item)" title="Dupliquer"><Copy class="inline-icon" /> Dupliquer</button>
           </div>
         </div>
       </div>

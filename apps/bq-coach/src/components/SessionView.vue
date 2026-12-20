@@ -8,7 +8,8 @@ import {
   logCompletedCardio,
   generateCardioDetail,
   estimateCardioDistance,
-  getCardioSports
+  getCardioSports,
+  loadExerciseCatalogue
 } from '../db/queries';
 import WorkoutSummary from './WorkoutSummary.vue';
 import WorkoutPlayer from './WorkoutPlayer.vue';
@@ -79,6 +80,7 @@ watch([manualCardioDistance, manualCardioDuration], ([dist, dur]) => {
 async function loadProgramme() {
   isLoading.value = true;
   try {
+    await loadExerciseCatalogue();
     weeklyProgramme.value = await getWeeklyProgramme();
     cardioSports.value = await getCardioSports();
   } catch (err) {

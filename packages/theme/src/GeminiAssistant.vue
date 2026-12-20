@@ -23,14 +23,14 @@ const buildContext = async (question: string) => {
     const score = tokenize(text).reduce((sum, word) => sum + (terms.has(word) ? 2 : 0), 0);
     return { collection, score };
   }).sort((a: any, b: any) => b.score - a.score);
-  const relevant = scored.filter((entry: any) => entry.score > 0).slice(0, props.appName === 'bq-bank' ? 1 : 3);
-  const selected = relevant.length ? relevant : scored.slice(0, props.appName === 'bq-bank' ? 1 : 2);
+  const relevant = scored.filter((entry: any) => entry.score > 0).slice(0, props.appName === 'bq-bank' ? 1 : props.appName === 'bq-cloth' ? 5 : 3);
+  const selected = relevant.length ? relevant : scored.slice(0, props.appName === 'bq-bank' ? 1 : props.appName === 'bq-cloth' ? 5 : 2);
 
   const contextCollections = await Promise.all(selected.map(async ({ collection }: any) => {
     const allRecords = await props.db.records.where('collectionId').equals(collection.id).toArray();
     const records = allRecords.filter((record: any) => !record.deletedAt).sort((a: any, b: any) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
     const fieldKeys = (collection.fields || []).map((field: any) => field.key).filter(Boolean).slice(0, 8);
-    const compactRecords = records.slice(0, props.appName === 'bq-bank' ? 5 : 4).map((record: any) => {
+    const compactRecords = records.slice(0, props.appName === 'bq-bank' ? 5 : props.appName === 'bq-cloth' ? 10 : 4).map((record: any) => {
       const data: Record<string, unknown> = {};
       for (const key of fieldKeys) {
         const value = record.data?.[key];
@@ -49,7 +49,7 @@ const buildContext = async (question: string) => {
 
   // Hard cap the data sent to Gemini. Bank sends at most five records from one collection.
   let context = { collections: contextCollections };
-  while (JSON.stringify(context).length > 6000) {
+  while (JSON.stringify(context).length > (props.appName === 'bq-cloth' ? 10000 : 6000)) {
     const largest = context.collections.reduce((best, item) => item.records.length > best.records.length ? item : best, context.collections[0]);
     if (!largest?.records.length) break;
     largest.records.pop();
@@ -78,11 +78,27 @@ Ne propose une action que si l'utilisateur la demande ou demande explicitement u
       ...history.slice(-4).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.text.slice(0, 600) }] })),
       { role: 'user', parts: [{ text: `CONTEXTE PERTINENT (taille plafonnée):\n${JSON.stringify(context)}\n\nDemande: ${text.slice(0, 2000)}` }] }
     ];
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getGeminiModel()}:generateContent?key=${key}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
-    });
-    if (!response.ok) throw new Error(`Erreur Gemini (${response.status}).`);
+    let response!: Response;
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 45000);
+      try {
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getGeminiModel()}:generateContent?key=${key}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
+        });
+      } catch (error: any) {
+        if (error?.name === 'AbortError') throw new Error('Gemini ne répond pas après 45 secondes. Vérifie le modèle sélectionné ou réessaie.');
+        throw error;
+      } finally {
+        window.clearTimeout(timeout);
+      }
+      if (response.ok || response.status < 500 && response.status !== 429) break;
+      lastStatus = response.status;
+      if (attempt < 2) await new Promise(resolve => window.setTimeout(resolve, 800 * (attempt + 1)));
+    }
+    if (!response!.ok) throw new Error(`Erreur Gemini (${lastStatus || response!.status}). Le service a échoué après trois tentatives.`);
     const result = await response.json();
     const parsed = JSON.parse(result.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
     messages.value.push({ role: 'assistant', text: String(parsed.reply || 'Comment puis-je t’aider ?') });

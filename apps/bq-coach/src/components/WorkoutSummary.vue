@@ -44,7 +44,7 @@ function selectTab(tab: 'strength' | 'cardio') {
 }
 
 const exerciseName = (id: string): string => {
-  return exercisesMap[id]?.name || id;
+  return exercisesMap.value[id]?.name || id;
 };
 
 const strengthData = computed(() => props.workout?.strength);
@@ -55,7 +55,7 @@ const requiredEquipment = computed(() => {
   const equipment = new Set<string>();
 
   const addEquipment = (exerciseId: string) => {
-    const ex: Exercise | undefined = exercisesMap[exerciseId];
+    const ex: Exercise | undefined = exercisesMap.value[exerciseId];
     ex?.equipment?.forEach(e => equipment.add(e));
   };
 

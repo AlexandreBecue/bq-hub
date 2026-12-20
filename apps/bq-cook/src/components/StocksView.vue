@@ -2,8 +2,9 @@
 import { ref, onMounted } from 'vue';
 import { db, generateId, type RecordEntry } from '../db';
 import { STOCK_COL_ID, getStockRecords } from '../db/queries';
-import { Plus, Trash2, Edit2, AlertCircle, Check, X } from '@lucide/vue';
+import { Plus, Trash2, Edit2, AlertCircle, Check, X, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const toast = useToast();
 
@@ -103,6 +104,12 @@ const handleDeleteStock = async (id: string) => {
       console.error('Erreur lors de la suppression:', err);
     }
 };
+
+const handleDuplicateStock = async (record: RecordEntry) => {
+  await duplicateRecord(db, record, { nom: `${record.data.nom} (copie)` });
+  await loadData();
+  toast.success('Produit dupliqué.');
+};
 </script>
 
 <template>
@@ -169,6 +176,7 @@ const handleDeleteStock = async (id: string) => {
                   <button @click="openEditModal(rec)" class="action-btn edit" title="Modifier">
                     <Edit2 class="action-icon" />
                   </button>
+                  <button @click="handleDuplicateStock(rec)" class="action-btn duplicate" title="Dupliquer"><Copy class="action-icon" /></button>
                   <button @click="handleDeleteStock(rec.id!)" class="action-btn delete" title="Supprimer">
                     <Trash2 class="action-icon" />
                   </button>

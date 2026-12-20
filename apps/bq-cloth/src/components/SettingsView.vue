@@ -12,9 +12,10 @@ import {
 import { syncEngine } from '../db/google-drive';
 import BaseSettings from '@bq/theme/BaseSettings.vue';
 import { 
-  Plus, Sparkles, X, Settings, Thermometer, Tag, Trash2, Check, Edit2 
+  Plus, Sparkles, X, Settings, Thermometer, Tag, Trash2, Check, Edit2, Copy
 } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -169,6 +170,13 @@ const handleDeleteTenueType = async (id: string) => {
   } catch (err) {
     console.error(err);
   }
+};
+
+const handleDuplicateTenueType = async (record: RecordEntry) => {
+  await duplicateRecord(db, record, { nom: `${record.data.nom} (copie)` });
+  await loadClothesAndTenuesTypes();
+  toast.success('Tenue type dupliquée.');
+  emit('data-updated');
 };
 
 const toggleGarmentInTemplate = (id: string) => {
@@ -326,6 +334,7 @@ const citiesList = ['Paris', 'Lyon', 'Marseille', 'Toulouse', 'Bordeaux', 'Nante
                   </div>
                   <div class="flex-row gap-1">
                     <button @click="openEditTenueType(tt)" class="action-btn edit" title="Modifier"><Edit2 :size="14" /></button>
+                    <button @click="handleDuplicateTenueType(tt)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                     <button @click="handleDeleteTenueType(tt.id!)" class="action-btn delete" title="Supprimer"><Trash2 :size="14" /></button>
                   </div>
                 </div>

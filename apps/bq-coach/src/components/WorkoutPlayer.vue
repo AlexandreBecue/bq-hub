@@ -101,10 +101,10 @@ const displayedExercise = computed<Exercise | null>(() => {
   if (!timeline.value.length) return null;
   if (isResting.value) {
     const next = timeline.value[currentStepIndex.value + 1];
-    if (next?.exerciseId) return exercisesMap[next.exerciseId] || null;
+    if (next?.exerciseId) return exercisesMap.value[next.exerciseId] || null;
   }
   const cur = currentStep.value;
-  if (cur?.exerciseId) return exercisesMap[cur.exerciseId] || null;
+  if (cur?.exerciseId) return exercisesMap.value[cur.exerciseId] || null;
   return null;
 });
 

@@ -2,9 +2,11 @@
 import { ref, onMounted, computed } from 'vue';
 import { db, generateId, type RecordEntry } from '../db/index';
 import { CLOTHES_COL_ID, getClothesRecords, getTenuesRecords, getLessivesRecords, calculateGarmentStats } from '../db/queries';
-import { Search, Plus, Edit2, Trash2, ShieldAlert, X } from '@lucide/vue';
+import { Search, Plus, Edit2, Trash2, ShieldAlert, X, Copy } from '@lucide/vue';
+import { useToast } from '@bq/theme/useToast';
 
 const emit = defineEmits(['data-updated']);
+const toast = useToast();
 
 const clothes = ref<RecordEntry[]>([]);
 const tenues = ref<RecordEntry[]>([]);
@@ -30,6 +32,15 @@ const formState = ref({
   is_available: true,
   saison: [] as string[]
 });
+
+const duplicateGarment = async (item: RecordEntry) => {
+  const now = Date.now();
+  const data = { ...JSON.parse(JSON.stringify(item.data)), nom: `${item.data.nom} (copie)` };
+  await db.records.add({ id: `rec-${generateId()}`, collectionId: CLOTHES_COL_ID, data, createdAt: now, updatedAt: now });
+  toast.success('Vêtement dupliqué.');
+  emit('data-updated');
+  await loadData();
+};
 
 const categories = ["T-shirt", "Chemise", "Pull", "Chino", "Jean", "Short", "Veste", "Manteau", "Chaussures", "Accessoire"];
 const seasonsList = ["Hiver", "Été", "Mi-saison"];
@@ -286,6 +297,7 @@ const toggleSeasonInForm = (season: string) => {
           <div class="garment-card-header">
             <span class="badge badge-primary">{{ item.data.categorie }}</span>
             <div class="garment-actions">
+              <button @click="duplicateGarment(item)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
               <button @click="openEditModal(item)" class="action-btn edit" title="Modifier">
                 <Edit2 :size="14" />
               </button>

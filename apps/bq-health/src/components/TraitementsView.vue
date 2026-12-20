@@ -7,8 +7,9 @@ import {
   formatToFrenchDate 
 } from '../db/queries';
 import { getGoogleCalendarUrl } from '../services/calendar';
-import { Plus, X, Heart, ShieldAlert, Edit2, Trash2, Calendar, Pill, Package } from '@lucide/vue';
+import { Plus, X, Heart, ShieldAlert, Edit2, Trash2, Calendar, Pill, Package, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -202,6 +203,13 @@ const handleDeletePresc = async (id: string) => {
   }
 };
 
+const handleDuplicatePresc = async (record: RecordEntry) => {
+  await duplicateRecord(db, record, { nom_medicament: `${record.data.nom_medicament} (copie)`, actif: false });
+  toast.success('Médication dupliquée en mode inactif.');
+  emit('data-updated');
+  await loadData();
+};
+
 const handleAddToGoogleCalendar = (t: RecordEntry) => {
   const url = getGoogleCalendarUrl({
     title: `Prise : ${t.data.nom_medicament}`,
@@ -295,6 +303,7 @@ const handleAddToGoogleCalendar = (t: RecordEntry) => {
                 <button @click="openEditPresc(t)" class="action-btn edit" title="Modifier">
                   <Edit2 :size="14" />
                 </button>
+                <button @click="handleDuplicatePresc(t)" class="action-btn duplicate" title="Dupliquer comme médication inactive"><Copy :size="14" /></button>
                 <button @click="handleDeletePresc(t.id!)" class="action-btn delete" title="Supprimer">
                   <Trash2 :size="14" />
                 </button>
@@ -358,6 +367,7 @@ const handleAddToGoogleCalendar = (t: RecordEntry) => {
                 <button @click="openEditPresc(t)" class="action-btn edit" title="Modifier">
                   <Edit2 :size="14" />
                 </button>
+                <button @click="handleDuplicatePresc(t)" class="action-btn duplicate" title="Dupliquer comme médication inactive"><Copy :size="14" /></button>
                 <button @click="handleDeletePresc(t.id!)" class="action-btn delete" title="Supprimer">
                   <Trash2 :size="14" />
                 </button>
@@ -400,6 +410,7 @@ const handleAddToGoogleCalendar = (t: RecordEntry) => {
                 <button @click="openEditPresc(t)" class="action-btn edit" title="Modifier">
                   <Edit2 :size="14" />
                 </button>
+                <button @click="handleDuplicatePresc(t)" class="action-btn duplicate" title="Dupliquer comme médication inactive"><Copy :size="14" /></button>
                 <button @click="handleDeletePresc(t.id!)" class="action-btn delete" title="Supprimer">
                   <Trash2 :size="14" />
                 </button>

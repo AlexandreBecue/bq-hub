@@ -45,6 +45,7 @@ const editingRecordId = ref<string | null>(null);
 // Template Management States
 const selectedTemplateId = ref<string>('');
 const showSaveTemplateModal = ref(false);
+const editingTemplateId = ref<string | null>(null);
 const newTemplateName = ref('');
 const isNewTemplateAutomated = ref(false);
 const newTemplateRecurrence = ref<'monthly' | 'yearly'>('monthly');
@@ -360,9 +361,31 @@ const handleOpenSaveTemplate = () => {
     return;
   }
   newTemplateName.value = formOp.value.partenaire || 'Mon modèle';
+  editingTemplateId.value = null;
   isNewTemplateAutomated.value = false;
   newTemplateRecurrence.value = 'monthly';
   newTemplateRecurrenceDay.value = new Date().getDate();
+  showSaveTemplateModal.value = true;
+};
+
+const handleOpenEditTemplate = () => {
+  const template = templates.value.find(item => item.id === selectedTemplateId.value);
+  if (!template) return;
+  editingTemplateId.value = template.id;
+  newTemplateName.value = template.name;
+  isNewTemplateAutomated.value = template.isAutomated;
+  newTemplateRecurrence.value = template.recurrence || 'monthly';
+  newTemplateRecurrenceDay.value = template.recurrenceDay || 5;
+  formOp.value = {
+    ...formOp.value,
+    type: template.data.type || 'Sortie',
+    montant: String(template.data.montant || ''),
+    compte: template.data.compte || '',
+    categorie: template.data.categorie || 'Dépense',
+    budget: template.data.budget || '',
+    partenaire: template.data.partenaire || '',
+    commentaire: template.data.commentaire || ''
+  };
   showSaveTemplateModal.value = true;
 };
 
@@ -374,19 +397,35 @@ const handleCreateTemplate = async () => {
   }
 
   try {
+    const data = {
+      type: formOp.value.type,
+      montant: Number(formOp.value.montant) || 0,
+      compte: formOp.value.compte,
+      categorie: formOp.value.categorie,
+      budget: formOp.value.budget ? formOp.value.budget.trim() : '',
+      partenaire: formOp.value.partenaire.trim(),
+      commentaire: formOp.value.commentaire.trim()
+    };
+    if (editingTemplateId.value) {
+      await db.templates.update(editingTemplateId.value, {
+        name,
+        data,
+        isAutomated: isNewTemplateAutomated.value,
+        recurrence: isNewTemplateAutomated.value ? newTemplateRecurrence.value : undefined,
+        recurrenceDay: isNewTemplateAutomated.value ? newTemplateRecurrenceDay.value : undefined,
+        updatedAt: Date.now()
+      });
+      showSaveTemplateModal.value = false;
+      editingTemplateId.value = null;
+      await loadData();
+      toast.success('Modèle mis à jour.');
+      return;
+    }
     const template: RecordTemplate = {
       id: `temp-${generateId()}`,
       collectionId: FINANCES_COL_ID,
       name,
-      data: {
-        type: formOp.value.type,
-        montant: Number(formOp.value.montant) || 0,
-        compte: formOp.value.compte,
-        categorie: formOp.value.categorie,
-        budget: formOp.value.budget ? formOp.value.budget.trim() : '',
-        partenaire: formOp.value.partenaire.trim(),
-        commentaire: formOp.value.commentaire.trim()
-      },
+      data,
       isAutomated: isNewTemplateAutomated.value,
       recurrence: isNewTemplateAutomated.value ? newTemplateRecurrence.value : undefined,
       recurrenceDay: isNewTemplateAutomated.value ? newTemplateRecurrenceDay.value : undefined,
@@ -624,6 +663,7 @@ const handleDeleteFinance = async (id: string) => {
               <button v-if="selectedTemplateId" @click="handleDeleteTemplate(selectedTemplateId)" class="btn delete-template-btn" title="Supprimer ce modèle">
                 <Trash2 :size="14" />
               </button>
+              <button v-if="selectedTemplateId" @click="handleOpenEditTemplate" class="btn edit-template-btn" title="Modifier ce modèle"><Edit2 :size="14" /></button>
             </div>
           </div>
           
@@ -790,7 +830,7 @@ const handleDeleteFinance = async (id: string) => {
   <div v-if="showSaveTemplateModal" class="modal-overlay" @click.self="showSaveTemplateModal = false">
     <div class="modal-container card glass fade-in modal-save-template">
       <div class="modal-header">
-        <h3 class="font-bold text-md modal-title flex-row align-center gap-1"><Save :size="16" /> Enregistrer comme modèle</h3>
+        <h3 class="font-bold text-md modal-title flex-row align-center gap-1"><Save :size="16" /> {{ editingTemplateId ? 'Modifier le modèle' : 'Enregistrer comme modèle' }}</h3>
         <button @click="showSaveTemplateModal = false" class="modal-close"><X :size="20" /></button>
       </div>
       <div class="modal-body">
@@ -825,7 +865,7 @@ const handleDeleteFinance = async (id: string) => {
       <div class="modal-footer">
         <button @click="showSaveTemplateModal = false" class="btn btn-secondary btn-sm">Annuler</button>
         <button @click="handleCreateTemplate" class="btn btn-primary btn-sm flex-row">
-          <Check :size="14" /> Enregistrer le modèle
+          <Check :size="14" /> {{ editingTemplateId ? 'Enregistrer les modifications' : 'Enregistrer le modèle' }}
         </button>
       </div>
     </div>

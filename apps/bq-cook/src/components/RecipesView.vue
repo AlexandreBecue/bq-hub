@@ -2,8 +2,9 @@
 import { ref, computed, onMounted } from 'vue';
 import { db, generateId, type RecordEntry } from '../db';
 import { RECIPES_COL_ID, PLANNING_COL_ID, getRecipeRecords, getStockRecords, runStockAutomations } from '../db/queries';
-import { Plus, Trash2, Clock, BookOpen, Utensils, X, Check, Edit2, Play } from '@lucide/vue';
+import { Plus, Trash2, Clock, BookOpen, Utensils, X, Check, Edit2, Play, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const toast = useToast();
 
@@ -126,6 +127,12 @@ const handleDeleteRecipe = async (id: string) => {
     }
 };
 
+const handleDuplicateRecipe = async (recipe: RecordEntry) => {
+  await duplicateRecord(db, recipe, { nom: `${recipe.data.nom} (copie)` });
+  await loadData();
+  toast.success('Recette dupliquée.');
+};
+
 const openConsumeRecipeModal = (rec: RecordEntry) => {
   recipeToConsume.value = rec;
   consumeTitre.value = rec.data.nom || '';
@@ -244,6 +251,7 @@ const getIngredientNames = (ingIds: string[]) => {
           <button @click="openEditModal(rec)" class="action-btn edit" title="Modifier la recette">
             <Edit2 :size="14" />
           </button>
+          <button @click="handleDuplicateRecipe(rec)" class="action-btn duplicate" title="Dupliquer la recette"><Copy :size="14" /></button>
           <button @click="handleDeleteRecipe(rec.id!)" class="action-btn delete" title="Supprimer la recette">
             <Trash2 :size="14" />
           </button>

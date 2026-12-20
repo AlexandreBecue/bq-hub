@@ -10,13 +10,15 @@ import {
   deleteWorkoutTemplate,
   generateCardioDetail,
   getCardioSports,
+  loadExerciseCatalogue,
   DAYS_NAMES, 
   exercisesCatalogue, 
   exercisesMap 
 } from '../db/queries';
-import type { RecordEntry } from '../db/index';
+import { db, type RecordEntry } from '../db/index';
 import { useToast } from '@bq/theme/useToast';
-import { Plus, Trash2, ArrowUp, ArrowDown, RotateCcw, Save, Edit2, Bookmark, Folder, X, Check, HeartPulse, Flame, Repeat, Zap, Moon, Timer } from '@lucide/vue';
+import { Plus, Trash2, ArrowUp, ArrowDown, RotateCcw, Save, Edit2, Bookmark, Folder, X, Check, HeartPulse, Flame, Repeat, Zap, Moon, Timer, Copy } from '@lucide/vue';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const toast = useToast();
 const emit = defineEmits(['data-updated']);
@@ -36,6 +38,7 @@ const cardioSports = ref<RecordEntry[]>([]);
 const selectedTemplateId = ref<string>('');
 const isTemplateManagerOpen = ref(false);
 const isSaveTemplateModalOpen = ref(false);
+const editingTemplateId = ref<string | null>(null);
 const newTemplateName = ref('');
 const newTemplateDesc = ref('');
 
@@ -76,6 +79,7 @@ function applySpecificTemplate(tmpl: RecordEntry) {
 }
 
 function openSaveAsTemplateModal() {
+  editingTemplateId.value = null;
   let defaultTitle = '';
   if (draftWorkout.value.strength?.title) defaultTitle = draftWorkout.value.strength.title;
   else if (draftWorkout.value.cardio?.title) defaultTitle = draftWorkout.value.cardio.title;
@@ -99,6 +103,7 @@ async function handleSaveNewTemplate() {
 
   try {
     await saveWorkoutTemplate({
+      id: editingTemplateId.value || undefined,
       nom: newTemplateName.value.trim(),
       type: typeLabel,
       description: newTemplateDesc.value.trim(),
@@ -106,10 +111,25 @@ async function handleSaveNewTemplate() {
     });
     await loadTemplates();
     isSaveTemplateModalOpen.value = false;
-    toast.success('Modèle enregistré avec succès dans la bibliothèque !');
+    toast.success(editingTemplateId.value ? 'Modèle modifié.' : 'Modèle enregistré avec succès dans la bibliothèque !');
+    editingTemplateId.value = null;
   } catch (e) {
     console.error('Erreur enregistrement modèle:', e);
     toast.error('Erreur lors de la sauvegarde du modèle.');
+  }
+}
+
+function openEditTemplate(template: RecordEntry) {
+  try {
+    draftWorkout.value = JSON.parse(String(template.data.details_json || '')) as DayWorkout;
+    editingTemplateId.value = template.id || null;
+    newTemplateName.value = String(template.data.nom || '');
+    newTemplateDesc.value = String(template.data.description || '');
+    isTemplateManagerOpen.value = false;
+    isSaveTemplateModalOpen.value = true;
+  } catch (error) {
+    console.error('Erreur de lecture du modèle:', error);
+    toast.error('Impossible de modifier ce modèle de séance.');
   }
 }
 
@@ -122,6 +142,12 @@ async function handleDeleteTemplate(id: string) {
     console.error('Erreur suppression modèle:', e);
     toast.error('Erreur lors de la suppression.');
   }
+}
+
+async function handleDuplicateTemplate(template: RecordEntry) {
+  await duplicateRecord(db, template, { nom: `${template.data.nom} (copie)` });
+  await loadTemplates();
+  toast.success('Modèle de séance dupliqué.');
 }
 
 async function loadProgramme() {
@@ -229,7 +255,7 @@ function toggleWarmup() {
     draftWorkout.value.strength.warmup = null;
   } else {
     draftWorkout.value.strength.warmup = {
-      exerciseId: exercisesCatalogue[0]?.id || 'calf_raise',
+      exerciseId: exercisesCatalogue.value[0]?.id || 'calf_raise',
       workDuration: 120,
       restDuration: 10
     };
@@ -364,6 +390,7 @@ async function resetWeek() {
 }
 
 onMounted(async () => {
+  await loadExerciseCatalogue();
   loadProgramme();
   loadTemplates();
   try {
@@ -852,7 +879,7 @@ onMounted(async () => {
       <div v-if="isSaveTemplateModalOpen" class="modal-overlay" @click.self="isSaveTemplateModalOpen = false">
         <div class="modal-card card glass">
           <div class="modal-header">
-            <h3>Sauvegarder dans la bibliothèque</h3>
+            <h3>{{ editingTemplateId ? 'Modifier le modèle' : 'Sauvegarder dans la bibliothèque' }}</h3>
             <button @click="isSaveTemplateModalOpen = false" class="action-btn"><X :size="18" /></button>
           </div>
           <div class="modal-body p-4 flex-col gap-3">
@@ -868,7 +895,7 @@ onMounted(async () => {
           <div class="modal-footer flex-row justify-end gap-2 p-3 border-top">
             <button @click="isSaveTemplateModalOpen = false" class="btn btn-secondary">Annuler</button>
             <button @click="handleSaveNewTemplate" class="btn btn-primary" :disabled="!newTemplateName.trim()">
-              <Check :size="16" /> Enregistrer le modèle
+              <Check :size="16" /> {{ editingTemplateId ? 'Enregistrer les modifications' : 'Enregistrer le modèle' }}
             </button>
           </div>
         </div>
@@ -901,6 +928,8 @@ onMounted(async () => {
                 <button @click="applySpecificTemplate(tmpl)" class="btn btn-primary btn-sm flex-row" title="Appliquer au jour actuel">
                   <Check :size="14" /> Appliquer
                 </button>
+                <button @click="handleDuplicateTemplate(tmpl)" class="action-btn duplicate" title="Dupliquer ce modèle"><Copy :size="14" /></button>
+                <button @click="openEditTemplate(tmpl)" class="action-btn edit" title="Modifier ce modèle"><Edit2 :size="14" /></button>
                 <button @click="handleDeleteTemplate(tmpl.id!)" class="action-btn delete" title="Supprimer ce modèle">
                   <Trash2 :size="14" />
                 </button>

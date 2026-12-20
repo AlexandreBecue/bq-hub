@@ -12,9 +12,10 @@ import {
 import { getGoogleCalendarUrl, downloadIcsFile } from '../services/calendar';
 import { 
   Plus, Calendar, ShieldCheck, X, Clock, Edit2, Trash2, 
-  Activity, Download
+  Activity, Download, Copy
 } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -220,6 +221,13 @@ const handleDeleteRdv = async (id: string) => {
   }
 };
 
+const handleDuplicateRdv = async (record: RecordEntry) => {
+  await duplicateRecord(db, record);
+  toast.success('Rendez-vous dupliqué.');
+  emit('data-updated');
+  await loadData();
+};
+
 const handleAddRdvToGoogleCalendar = (r: RecordEntry) => {
   const url = getGoogleCalendarUrl({
     title: `RDV Dr ${r.data.praticien} (${r.data.specialite})`,
@@ -329,6 +337,13 @@ const handleDeleteExamen = async (id: string) => {
   }
 };
 
+const handleDuplicateExamen = async (record: RecordEntry) => {
+  await duplicateRecord(db, record);
+  toast.success('Examen dupliqué.');
+  emit('data-updated');
+  await loadData();
+};
+
 const handleAddExamenToCalendar = (ex: RecordEntry) => {
   const url = getGoogleCalendarUrl({
     title: `Examen : ${ex.data.intitule} (${ex.data.type_examen})`,
@@ -429,6 +444,7 @@ const handleAddExamenToCalendar = (ex: RecordEntry) => {
                   <button @click="openEditRdv(r)" class="action-btn edit" title="Modifier">
                     <Edit2 :size="14" />
                   </button>
+                  <button @click="handleDuplicateRdv(r)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                   <button @click="handleDeleteRdv(r.id!)" class="action-btn delete" title="Supprimer">
                     <Trash2 :size="14" />
                   </button>
@@ -476,6 +492,7 @@ const handleAddExamenToCalendar = (ex: RecordEntry) => {
                   <button @click="openEditRdv(r)" class="action-btn edit" title="Modifier">
                     <Edit2 :size="13" />
                   </button>
+                  <button @click="handleDuplicateRdv(r)" class="action-btn duplicate" title="Dupliquer"><Copy :size="13" /></button>
                   <button @click="handleDeleteRdv(r.id!)" class="action-btn delete" title="Supprimer">
                     <Trash2 :size="13" />
                   </button>
@@ -522,6 +539,7 @@ const handleAddExamenToCalendar = (ex: RecordEntry) => {
                 <button @click="openEditExamen(ex)" class="action-btn edit" title="Modifier">
                   <Edit2 :size="14" />
                 </button>
+                <button @click="handleDuplicateExamen(ex)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                 <button @click="handleDeleteExamen(ex.id!)" class="action-btn delete" title="Supprimer">
                   <Trash2 :size="14" />
                 </button>

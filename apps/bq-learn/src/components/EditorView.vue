@@ -2,7 +2,8 @@
 import { ref, onMounted, computed } from 'vue';
 import { db, generateId, type RecordEntry } from '../db/index';
 import { DECKS_COL_ID, CARDS_COL_ID, getDecksRecords, getCardsRecords } from '../db/queries';
-import { Plus, Trash2, Edit2, ShieldAlert, BookOpen } from '@lucide/vue';
+import { Plus, Trash2, Edit2, ShieldAlert, BookOpen, Copy } from '@lucide/vue';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 import { useToast } from '@bq/theme/useToast';
 
 const emit = defineEmits(['data-updated']);
@@ -85,6 +86,26 @@ const handleAddDeck = async () => {
   } catch (err) {
     console.error(err);
   }
+};
+
+const handleDuplicateDeck = async () => {
+  const deck = decks.value.find(item => item.id === selectedDeckId.value);
+  if (!deck) return;
+  const newDeckId = await duplicateRecord(db, deck, { nom: `${deck.data.nom} (copie)` });
+  const now = Date.now();
+  for (const card of activeDeckCards.value) {
+    await db.records.add({
+      id: `rec-${generateId()}`,
+      collectionId: CARDS_COL_ID,
+      data: { ...JSON.parse(JSON.stringify(card.data)), deck_id: newDeckId, box: 1, dernier_examen: null, nb_essais: 0, nb_reussites: 0 },
+      createdAt: now,
+      updatedAt: now
+    });
+  }
+  selectedDeckId.value = newDeckId;
+  emit('data-updated');
+  await loadData();
+  toast.success('Paquet et fiches dupliqués.');
 };
 
 // Delete Deck Category
@@ -208,6 +229,13 @@ const handleDeleteCard = async (id: string) => {
     console.error(err);
   }
 };
+
+const handleDuplicateCard = async (card: RecordEntry) => {
+  await duplicateRecord(db, card, { dernier_examen: null, nb_essais: 0, nb_reussites: 0, box: 1 });
+  emit('data-updated');
+  await loadData();
+  toast.success('Flashcard dupliquée.');
+};
 </script>
 
 <template>
@@ -248,6 +276,7 @@ const handleDeleteCard = async (id: string) => {
         >
           <Trash2 :size="14" /> Supprimer ce paquet
         </button>
+        <button v-if="selectedDeckId" @click="handleDuplicateDeck" class="btn btn-secondary btn-sm" title="Dupliquer le paquet et ses fiches"><Copy :size="14" /> Dupliquer le paquet</button>
       </div>
     </div>
 
@@ -288,6 +317,7 @@ const handleDeleteCard = async (id: string) => {
               <button @click="openEditCardModal(c)" class="action-btn edit" title="Modifier">
                 <Edit2 :size="14" />
               </button>
+              <button @click="handleDuplicateCard(c)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
               <button @click="handleDeleteCard(c.id!)" class="action-btn delete" title="Supprimer">
                 <Trash2 :size="14" />
               </button>

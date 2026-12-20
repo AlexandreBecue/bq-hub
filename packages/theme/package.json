@@ -15,6 +15,7 @@
     "./ReloadPrompt.vue": "./src/ReloadPrompt.vue",
     "./GeminiSettings.vue": "./src/GeminiSettings.vue",
     "./GeminiAssistant.vue": "./src/GeminiAssistant.vue",
-    "./gemini": "./src/gemini.ts"
+    "./gemini": "./src/gemini.ts",
+    "./duplicateRecord": "./src/duplicateRecord.ts"
   }
 }

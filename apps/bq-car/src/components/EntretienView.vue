@@ -9,9 +9,10 @@ import {
   calculateCurrentMileage,
   formatToFrenchDate
 } from '../db/queries';
-import { Plus, Calendar, ShieldAlert, Sparkles, X, Edit2, Trash2, Wrench } from '@lucide/vue';
+import { Plus, Calendar, ShieldAlert, Sparkles, X, Edit2, Trash2, Wrench, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 import { openGoogleCalendar } from '@bq/theme/calendar';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -370,6 +371,13 @@ const handleDeleteEntretien = async (id: string) => {
   }
 };
 
+const handleDuplicateEntretien = async (record: RecordEntry) => {
+  await duplicateRecord(db, record);
+  toast.success('Entretien dupliqué.');
+  emit('data-updated');
+  await loadData();
+};
+
 // Google Calendar integration
 const handleAddEntretienToCalendar = (e: RecordEntry) => {
   const vehiculeNom = activeVehicle.value?.data.nom || 'Véhicule';
@@ -546,6 +554,7 @@ const handleAddSuggestionToCalendar = (sug: any) => {
                       <button @click="openEditModal(e)" class="action-btn edit" title="Modifier">
                         <Edit2 :size="14" />
                       </button>
+                      <button @click="handleDuplicateEntretien(e)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                       <button @click="handleDeleteEntretien(e.id!)" class="action-btn delete" title="Supprimer">
                         <Trash2 :size="14" />
                       </button>

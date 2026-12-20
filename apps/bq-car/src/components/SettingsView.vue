@@ -4,8 +4,9 @@ import { db, generateId, type RecordEntry } from '../db/index';
 import { generateDemoData, VEHICLES_COL_ID, getVehiclesRecords } from '../db/queries';
 import { syncEngine } from '../db/google-drive';
 import BaseSettings from '@bq/theme/BaseSettings.vue';
-import { Plus, X, Edit2, Trash2, ShieldAlert, Settings, Check } from '@lucide/vue';
+import { Plus, X, Edit2, Trash2, ShieldAlert, Settings, Check, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -160,6 +161,13 @@ const handleDeleteVehicle = async (id: string) => {
   }
 };
 
+const handleDuplicateVehicle = async (record: RecordEntry) => {
+  await duplicateRecord(db, record, { nom: `${record.data.nom} (copie)` });
+  toast.success('Véhicule dupliqué.');
+  emit('data-updated');
+  await loadVehicles();
+};
+
 const handleGenerateDemo = async () => {
   await generateDemoData();
   await checkDbStatus();
@@ -219,6 +227,7 @@ const handleGenerateDemo = async () => {
               </div>
               <div class="v-actions flex-row gap-2">
                 <button @click="openEditModal(v)" class="action-btn edit" title="Modifier"><Edit2 :size="14" /></button>
+                <button @click="handleDuplicateVehicle(v)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                 <button @click="handleDeleteVehicle(v.id!)" class="action-btn delete" title="Supprimer"><Trash2 :size="14" /></button>
               </div>
             </div>

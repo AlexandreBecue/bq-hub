@@ -2,7 +2,8 @@
 import { ref, onMounted, computed } from 'vue';
 import { db, generateId, type RecordEntry } from '../db/index';
 import { LUDOTHEQUE_COL_ID, getLudothequeRecords } from '../db/queries';
-import { Search, Plus, Trash2, Edit2, ShieldAlert, X, Users, Clock, Monitor, Trophy, Check, Bookmark } from '@lucide/vue';
+import { Search, Plus, Trash2, Edit2, ShieldAlert, X, Users, Clock, Monitor, Trophy, Check, Bookmark, Copy } from '@lucide/vue';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 
@@ -170,6 +171,12 @@ const handleDeleteGame = async (id: string) => {
     console.error(err);
   }
 };
+
+const handleDuplicateGame = async (game: RecordEntry) => {
+  await duplicateRecord(db, game, { nom: `${game.data.nom} (copie)` });
+  await loadData();
+  emit('data-updated');
+};
 </script>
 
 <template>
@@ -235,6 +242,7 @@ const handleDeleteGame = async (id: string) => {
               {{ g.data.type_jeu }}
             </span>
             <div class="game-actions">
+              <button @click="handleDuplicateGame(g)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
               <button @click="openEditModal(g)" class="action-btn edit" title="Modifier">
                 <Edit2 :size="14" />
               </button>

@@ -270,8 +270,8 @@ const handleClearDatabase = async () => {
       </div>
     </div>
 
-    <GeminiSettings />
     <GeminiAssistant :db="props.db" :app-name="props.exportFileNamePrefix" />
+    <GeminiSettings />
 
     <!-- App-specific slot for custom settings views (e.g. pinned apps or accounts management) -->
     <slot />

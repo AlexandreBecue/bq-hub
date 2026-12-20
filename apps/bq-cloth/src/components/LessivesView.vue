@@ -7,7 +7,7 @@ import {
   getLessivesRecords, 
   formatToFrenchDate 
 } from '../db/queries';
-import { Plus, X, Calendar, Trash2, ShieldAlert, Archive, Check, Edit2 } from '@lucide/vue';
+import { Plus, X, Calendar, Trash2, ShieldAlert, Archive, Check, Edit2, Clock, Info, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 
 const emit = defineEmits(['data-updated']);
@@ -18,6 +18,7 @@ const lessives = ref<RecordEntry[]>([]);
 const isLoading = ref(true);
 
 const showAddModal = ref(false);
+const showHowItWorks = ref(false);
 const editingLessiveId = ref<string | null>(null);
 
 // New Laundry Form State
@@ -35,6 +36,14 @@ const loadData = async () => {
   } finally {
     isLoading.value = false;
   }
+};
+
+const duplicateLessive = async (record: RecordEntry) => {
+  const now = Date.now();
+  await db.records.add({ id: `rec-${generateId()}`, collectionId: LESSIVES_COL_ID, data: JSON.parse(JSON.stringify(record.data)), createdAt: now, updatedAt: now });
+  toast.success('Lessive dupliquée.');
+  emit('data-updated');
+  await loadData();
 };
 
 onMounted(() => {
@@ -162,6 +171,7 @@ const handleDeleteLessive = async (id: string) => {
         <p class="text-sub">Enregistre tes machines au moment d'étendre ton linge pour suivre son cycle de séchage et réinitialiser sa fraîcheur.</p>
       </div>
       <div class="view-actions">
+        <button class="btn btn-neutral mobile-info-button" title="Comment ça marche ?" @click="showHowItWorks = true"><Info :size="18" /></button>
         <button @click="openAddModal" class="btn btn-primary">
           <Plus :size="18" /> Nouvelle lessive
         </button>
@@ -188,6 +198,7 @@ const handleDeleteLessive = async (id: string) => {
             <div class="history-header">
               <span class="history-date flex-row"><Calendar :size="14" /> {{ formatToFrenchDate(les.data.date) }}</span>
               <div class="flex-row gap-1">
+                <button @click="duplicateLessive(les)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                 <button @click="openEditLessive(les)" class="action-btn edit" title="Modifier">
                   <Edit2 :size="14" />
                 </button>
@@ -212,7 +223,7 @@ const handleDeleteLessive = async (id: string) => {
       </div>
 
       <!-- Quick Explanation Card -->
-      <div class="card glass info-card-side">
+      <div class="card glass info-card-side desktop-info-card">
         <h3 class="font-bold mb-2"><Clock :size="18" /> Comment ça marche ?</h3>
         <p class="text-sub text-sm leading-relaxed mb-4">
           1. Dès que tu mets un habit au linge sale, décoche sa disponibilité dans l'onglet <strong>Dressing</strong> (ou coche l'option lors de l'enregistrement de ta tenue).
@@ -227,6 +238,22 @@ const handleDeleteLessive = async (id: string) => {
           4. Une fois secs, l'application les remettra automatiquement disponibles, remettra à zéro leur nombre d'utilisations, et mettra à jour leur date de dernier lavage !
         </p>
       </div>
+    </div>
+
+    <div v-if="showHowItWorks" class="modal-overlay" @click.self="showHowItWorks = false">
+      <section class="modal-container how-it-works-modal" role="dialog" aria-modal="true" aria-labelledby="laundry-help-title">
+        <div class="modal-header">
+          <h3 id="laundry-help-title" class="flex-row gap-2"><Clock :size="18" /> Comment ça marche ?</h3>
+          <button class="modal-close" aria-label="Fermer" @click="showHowItWorks = false"><X :size="20" /></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-sub text-sm leading-relaxed mb-4">1. Dès que tu mets un habit au linge sale, décoche sa disponibilité dans l'onglet <strong>Dressing</strong> (ou coche l'option lors de l'enregistrement de ta tenue).</p>
+          <p class="text-sub text-sm leading-relaxed mb-4">2. Quand tu étends ta machine, clique sur <strong>Nouvelle lessive</strong> et sélectionne les vêtements lavés.</p>
+          <p class="text-sub text-sm leading-relaxed mb-4">3. Sauf si tu coches « Disponible immédiatement », les habits resteront indisponibles le temps qu'ils sèchent (délai configurable dans les <strong>Préférences</strong>, 24 heures par défaut).</p>
+          <p class="text-sub text-sm leading-relaxed">4. Une fois secs, l'application les remet automatiquement disponibles, remet à zéro leur nombre d'utilisations et met à jour leur date de dernier lavage.</p>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" @click="showHowItWorks = false">Compris</button></div>
+      </section>
     </div>
 
     <!-- Add Laundry Event Modal -->
@@ -361,6 +388,13 @@ const handleDeleteLessive = async (id: string) => {
 
 .info-card-side {
   border-color: var(--color-border);
+}
+
+.mobile-info-button { display: none; }
+@media (max-width: 768px) {
+  .desktop-info-card { display: none; }
+  .mobile-info-button { display: inline-flex; align-items: center; justify-content: center; padding: .65rem; }
+  .how-it-works-modal { max-height: 85vh; overflow-y: auto; }
 }
 
 .block {

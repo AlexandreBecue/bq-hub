@@ -6,8 +6,9 @@ import {
   getVaccinsRecords, 
   formatToFrenchDate 
 } from '../db/queries';
-import { Plus, X, ShieldCheck, ShieldAlert, Edit2, Trash2 } from '@lucide/vue';
+import { Plus, X, ShieldCheck, ShieldAlert, Edit2, Trash2, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -132,6 +133,13 @@ const handleDeleteVaccin = async (id: string) => {
     console.error(err);
   }
 };
+
+const handleDuplicateVaccin = async (record: RecordEntry) => {
+  await duplicateRecord(db, record);
+  toast.success('Vaccination dupliquée.');
+  emit('data-updated');
+  await loadData();
+};
 </script>
 
 <template>
@@ -184,6 +192,7 @@ const handleDeleteVaccin = async (id: string) => {
               </span>
               <div class="flex-row gap-1">
                 <button @click="openEditVaccin(v)" class="action-btn edit" title="Modifier"><Edit2 :size="13" /></button>
+                <button @click="handleDuplicateVaccin(v)" class="action-btn duplicate" title="Dupliquer"><Copy :size="13" /></button>
                 <button @click="handleDeleteVaccin(v.id!)" class="action-btn delete" title="Supprimer"><Trash2 :size="13" /></button>
               </div>
             </div>

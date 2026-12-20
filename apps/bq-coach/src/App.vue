@@ -27,6 +27,7 @@ const navItems: NavItem[] = [
 ];
 
 const viewKey = ref(0);
+const isInitialized = ref(false);
 const triggerDataUpdate = () => {
   viewKey.value++;
 };
@@ -36,6 +37,8 @@ onMounted(async () => {
     await initializeCollections();
   } catch (err) {
     console.error('Erreur initialisation base bq-coach:', err);
+  } finally {
+    isInitialized.value = true;
   }
 });
 </script>
@@ -45,7 +48,8 @@ onMounted(async () => {
     <AppHeader appName="bq-coach" appSubtitle="Séances de sport" />
 
     <main class="app-content">
-      <SessionView v-if="activeTab === 'session'" :key="'session-' + viewKey" @data-updated="triggerDataUpdate" />
+      <div v-if="!isInitialized" class="text-center py-4 text-sub">Chargement de tes données…</div>
+      <SessionView v-else-if="activeTab === 'session'" :key="'session-' + viewKey" @data-updated="triggerDataUpdate" />
       <PlanningView v-else-if="activeTab === 'planning'" :key="'plan-' + viewKey" @data-updated="triggerDataUpdate" />
       <SettingsView v-else-if="activeTab === 'settings'" :key="'set-' + viewKey" @data-updated="triggerDataUpdate" />
     </main>

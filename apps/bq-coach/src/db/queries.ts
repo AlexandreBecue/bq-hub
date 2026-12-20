@@ -1,4 +1,5 @@
 import { db, generateId, type RecordEntry, type CollectionSchema } from './index';
+import { computed, ref } from 'vue';
 import { 
   DEFAULT_EXERCISES, 
   DEFAULT_WORKOUTS, 
@@ -18,13 +19,101 @@ export const COACH_SPORTS_COL_ID = 'col-s8d2m4k7v';
 export const SPORT_SEANCES_COL_ID = 'col-ejieq9cvm';
 export const SPORT_EXERCICES_COL_ID = 'col-g87w9bmlw';
 export const SPORT_CARDIO_COL_ID = 'col-c686fcnxs';
+export const COACH_EXERCISES_COL_ID = 'col-coach-exercises';
+export const COACH_EQUIPMENT_COL_ID = 'col-coach-equipment';
 
 export const DAYS_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
-export const exercisesCatalogue: Exercise[] = DEFAULT_EXERCISES;
-export const exercisesMap: Record<string, Exercise> = Object.fromEntries(
-  exercisesCatalogue.map(e => [e.id, e])
-);
+export const exercisesCatalogue = ref<Exercise[]>([...DEFAULT_EXERCISES]);
+export const exercisesMap = computed<Record<string, Exercise>>(() => Object.fromEntries(
+  exercisesCatalogue.value.map(e => [e.id, e])
+));
+
+export async function loadExerciseCatalogue(): Promise<Exercise[]> {
+  const records = await db.records.where('collectionId').equals(COACH_EXERCISES_COL_ID).toArray();
+  exercisesCatalogue.value = records.filter(record => !record.deletedAt).map(record => ({
+    id: record.id!,
+    name: String(record.data.name || ''),
+    shortName: String(record.data.shortName || record.data.name || ''),
+    type: String(record.data.type || 'dynamic'),
+    category: String(record.data.category || 'other'),
+    primaryMuscle: String(record.data.primaryMuscle || ''),
+    secondaryMuscles: Array.isArray(record.data.secondaryMuscles) ? record.data.secondaryMuscles : [],
+    equipment: Array.isArray(record.data.equipment) ? record.data.equipment : [],
+    notes: String(record.data.notes || '')
+  }));
+  exercisesCatalogue.value.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return exercisesCatalogue.value;
+}
+
+export async function getCoachEquipment(): Promise<RecordEntry[]> {
+  const records = await db.records.where('collectionId').equals(COACH_EQUIPMENT_COL_ID).toArray();
+  return records.filter(record => !record.deletedAt).sort((a, b) => String(a.data.nom).localeCompare(String(b.data.nom), 'fr'));
+}
+
+export async function addCoachEquipment(name: string): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const existing = await getCoachEquipment();
+  if (existing.some(item => String(item.data.nom).toLocaleLowerCase() === trimmed.toLocaleLowerCase())) return;
+  const now = Date.now();
+  await db.records.add({ id: `rec-${generateId()}`, collectionId: COACH_EQUIPMENT_COL_ID, data: { nom: trimmed }, createdAt: now, updatedAt: now });
+}
+
+export async function deleteCoachEquipment(id: string): Promise<void> {
+  const record = await db.records.get(id);
+  const oldName = String(record?.data?.nom || '');
+  const exerciseRecords = await db.records.where('collectionId').equals(COACH_EXERCISES_COL_ID).toArray();
+  for (const exercise of exerciseRecords) {
+    if (exercise.deletedAt || !Array.isArray(exercise.data.equipment) || !exercise.data.equipment.includes(oldName)) continue;
+    await db.records.update(exercise.id!, { 'data.equipment': exercise.data.equipment.filter((name: string) => name !== oldName), updatedAt: Date.now() });
+  }
+  const now = Date.now();
+  await db.records.update(id, { deletedAt: now, updatedAt: now });
+}
+
+export async function renameCoachEquipment(id: string, name: string): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const record = await db.records.get(id);
+  if (!record) return;
+  const oldName = String(record.data.nom || '');
+  const now = Date.now();
+  await db.records.update(id, { 'data.nom': trimmed, updatedAt: now });
+  const exerciseRecords = await db.records.where('collectionId').equals(COACH_EXERCISES_COL_ID).toArray();
+  for (const exercise of exerciseRecords) {
+    if (exercise.deletedAt || !Array.isArray(exercise.data.equipment) || !exercise.data.equipment.includes(oldName)) continue;
+    await db.records.update(exercise.id!, { 'data.equipment': exercise.data.equipment.map((item: string) => item === oldName ? trimmed : item), updatedAt: now });
+  }
+}
+
+export async function saveCoachExercise(exercise: Omit<Exercise, 'id'> & { id?: string }): Promise<void> {
+  const id = exercise.id || `exercise-${generateId()}`;
+  const existing = await db.records.get(id);
+  const now = Date.now();
+  const { id: _exerciseId, ...data } = exercise;
+  await db.records.put({ id, collectionId: COACH_EXERCISES_COL_ID, data, createdAt: existing?.createdAt || now, updatedAt: now });
+  await loadExerciseCatalogue();
+}
+
+export async function deleteCoachExercise(id: string): Promise<void> {
+  const usageCollections = [COACH_PROGRAMME_COL_ID, COACH_TEMPLATES_COL_ID];
+  for (const collectionId of usageCollections) {
+    const records = await db.records.where('collectionId').equals(collectionId).toArray();
+    const isUsed = records.some(record => {
+      if (record.deletedAt) return false;
+      try {
+        return JSON.stringify(JSON.parse(String(record.data.details_json || '{}'))).includes(`"${id}"`);
+      } catch {
+        return false;
+      }
+    });
+    if (isUsed) throw new Error('Cet exercice est utilisé dans un planning ou un modèle. Remplace-le dans ces séances avant de le supprimer.');
+  }
+  const now = Date.now();
+  await db.records.update(id, { deletedAt: now, updatedAt: now });
+  await loadExerciseCatalogue();
+}
 
 /**
  * Ensures all required collections exist and initializes default schedule & templates if empty.
@@ -70,6 +159,33 @@ export async function initializeCollections() {
         { id: 'fld-spdist', name: 'Unité par défaut', key: 'unite_distance', type: 'select', required: true, options: ['km', 'm'] },
         { id: 'fld-spact', name: 'Actif', key: 'actif', type: 'boolean', required: true }
       ],
+      primaryFieldKey: 'nom',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    },
+    {
+      id: COACH_EXERCISES_COL_ID,
+      name: 'bq-coach - exercices personnalisés',
+      description: 'Catalogue d’exercices utilisé dans les séances',
+      fields: [
+        { id: 'f-ex-name', name: 'Nom', key: 'name', type: 'text', required: true },
+        { id: 'f-ex-short', name: 'Nom court', key: 'shortName', type: 'text', required: true },
+        { id: 'f-ex-type', name: 'Type', key: 'type', type: 'select', required: true, options: ['dynamic', 'static'] },
+        { id: 'f-ex-category', name: 'Groupe musculaire', key: 'category', type: 'text', required: false },
+        { id: 'f-ex-primary', name: 'Muscle principal', key: 'primaryMuscle', type: 'text', required: false },
+        { id: 'f-ex-secondary', name: 'Muscles secondaires', key: 'secondaryMuscles', type: 'tags', required: false },
+        { id: 'f-ex-equipment', name: 'Matériel', key: 'equipment', type: 'tags', required: false },
+        { id: 'f-ex-notes', name: 'Consignes', key: 'notes', type: 'text', required: false }
+      ],
+      primaryFieldKey: 'name',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    },
+    {
+      id: COACH_EQUIPMENT_COL_ID,
+      name: 'bq-coach - matériel',
+      description: 'Matériel disponible pour les exercices',
+      fields: [{ id: 'f-eq-name', name: 'Nom', key: 'nom', type: 'text', required: true }],
       primaryFieldKey: 'nom',
       createdAt: Date.now(),
       updatedAt: Date.now()
@@ -146,6 +262,25 @@ export async function initializeCollections() {
       }
     }
   }
+
+  const exercisesCount = await db.records.where('collectionId').equals(COACH_EXERCISES_COL_ID).count();
+  if (exercisesCount === 0) {
+    const now = Date.now();
+    await db.records.bulkAdd(DEFAULT_EXERCISES.map(exercise => ({
+      id: exercise.id,
+      collectionId: COACH_EXERCISES_COL_ID,
+      data: { name: exercise.name, shortName: exercise.shortName, type: exercise.type, category: exercise.category, primaryMuscle: exercise.primaryMuscle, secondaryMuscles: exercise.secondaryMuscles, equipment: exercise.equipment, notes: exercise.notes },
+      createdAt: now,
+      updatedAt: now
+    })));
+  }
+  const equipmentCount = await db.records.where('collectionId').equals(COACH_EQUIPMENT_COL_ID).count();
+  if (equipmentCount === 0) {
+    const equipment = [...new Set(DEFAULT_EXERCISES.flatMap(exercise => exercise.equipment))];
+    const now = Date.now();
+    await db.records.bulkAdd(equipment.map((nom, index) => ({ id: `equipment-${generateId()}-${index}`, collectionId: COACH_EQUIPMENT_COL_ID, data: { nom }, createdAt: now + index, updatedAt: now + index })));
+  }
+  await loadExerciseCatalogue();
 
   // Seed default sports if collection is empty
   const sportsCount = await db.records.where('collectionId').equals(COACH_SPORTS_COL_ID).count();
@@ -274,6 +409,7 @@ export async function saveWorkoutTemplate(template: {
   workout: DayWorkout;
 }): Promise<RecordEntry> {
   const recordId = template.id || `tmpl-${generateId()}`;
+  const existing = await db.records.get(recordId);
   const record: RecordEntry = {
     id: recordId,
     collectionId: COACH_TEMPLATES_COL_ID,
@@ -283,7 +419,7 @@ export async function saveWorkoutTemplate(template: {
       description: template.description || '',
       details_json: JSON.stringify(template.workout)
     },
-    createdAt: Date.now(),
+    createdAt: existing?.createdAt || Date.now(),
     updatedAt: Date.now()
   };
 
@@ -451,7 +587,7 @@ export async function logCompletedStrengthWorkout(
 
     // Warmup
     if (strength.warmup?.exerciseId) {
-      const exName = exercisesMap[strength.warmup.exerciseId]?.name || strength.warmup.exerciseId;
+      const exName = exercisesMap.value[strength.warmup.exerciseId]?.name || strength.warmup.exerciseId;
       telemetryRecords.push({
         id: `rec-${generateId()}`,
         collectionId: SPORT_EXERCICES_COL_ID,
@@ -471,7 +607,7 @@ export async function logCompletedStrengthWorkout(
     // Circuit
     if (strength.exercises) {
       for (const ex of strength.exercises) {
-        const exName = exercisesMap[ex.exerciseId]?.name || ex.exerciseId;
+        const exName = exercisesMap.value[ex.exerciseId]?.name || ex.exerciseId;
         telemetryRecords.push({
           id: `rec-${generateId()}`,
           collectionId: SPORT_EXERCICES_COL_ID,
@@ -492,7 +628,7 @@ export async function logCompletedStrengthWorkout(
     // Finisher
     if (strength.finisher) {
       for (const ex of strength.finisher) {
-        const exName = exercisesMap[ex.exerciseId]?.name || ex.exerciseId;
+        const exName = exercisesMap.value[ex.exerciseId]?.name || ex.exerciseId;
         telemetryRecords.push({
           id: `rec-${generateId()}`,
           collectionId: SPORT_EXERCICES_COL_ID,

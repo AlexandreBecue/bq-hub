@@ -3,13 +3,14 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { db, generateId, type RecordEntry } from '../db/index';
 import { 
   TENUES_COL_ID, 
+  TENUES_TYPES_COL_ID,
   getClothesRecords, 
   getTenuesRecords, 
   getTenuesTypesRecords,
   getContextsRecords,
   formatToFrenchDate
 } from '../db/queries';
-import { CloudSun, Calendar, RefreshCw, Check, AlertTriangle, Play, Sparkles, Thermometer, Sun, CloudFog, CloudDrizzle, CloudRain, Snowflake, CloudLightning, Cloud, Edit2, Trash2, X } from '@lucide/vue';
+import { CloudSun, Calendar, RefreshCw, Check, AlertTriangle, Play, Sparkles, Thermometer, Sun, CloudFog, CloudDrizzle, CloudRain, Snowflake, CloudLightning, Cloud, Edit2, Trash2, X, BookmarkPlus, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 
 const emit = defineEmits(['data-updated']);
@@ -385,6 +386,41 @@ const handleSaveTenueEdit = async () => {
   }
 };
 
+const createTenueTypeFromHistory = async (tenue: RecordEntry) => {
+  const garmentIds = [...new Set((tenue.data.vetements_portes || []).filter((id: string) =>
+    clothes.value.some(item => item.id === id)
+  ))];
+  if (!garmentIds.length) {
+    toast.error('Cette tenue ne contient aucun vêtement encore enregistré.');
+    return;
+  }
+
+  const baseName = `Tenue du ${formatToFrenchDate(tenue.data.date)}`;
+  const existingNames = new Set(tenuesTypes.value.map(item => String(item.data.nom || '').toLocaleLowerCase()));
+  let name = baseName;
+  let suffix = 2;
+  while (existingNames.has(name.toLocaleLowerCase())) name = `${baseName} (${suffix++})`;
+  const now = Date.now();
+  await db.records.add({
+    id: `rec-${generateId()}`,
+    collectionId: TENUES_TYPES_COL_ID,
+    data: { nom: name, contexte: tenue.data.contexte || contexts.value[0] || 'Bureau', temperature_ideale: 15, vetements_associes: garmentIds },
+    createdAt: now,
+    updatedAt: now
+  });
+  toast.success('Tenue type créée à partir de cette tenue portée.');
+  await loadData();
+  emit('data-updated');
+};
+
+const duplicateTenue = async (tenue: RecordEntry) => {
+  const now = Date.now();
+  await db.records.add({ id: `rec-${generateId()}`, collectionId: TENUES_COL_ID, data: JSON.parse(JSON.stringify(tenue.data)), createdAt: now, updatedAt: now });
+  toast.success('Tenue dupliquée dans l’historique.');
+  await loadData();
+  emit('data-updated');
+};
+
 const handleDeleteTenue = async (id: string) => {
   try {
     await db.records.update(id, {
@@ -641,6 +677,8 @@ const handleDeleteTenue = async (id: string) => {
             </div>
           </div>
           <div class="flex-row gap-1">
+            <button @click="duplicateTenue(t)" class="action-btn duplicate" title="Dupliquer la tenue"><Copy :size="14" /></button>
+            <button @click="createTenueTypeFromHistory(t)" class="action-btn edit" title="Créer une tenue type à partir de cette tenue"><BookmarkPlus :size="14" /></button>
             <button @click="openEditTenue(t)" class="action-btn edit" title="Modifier la tenue"><Edit2 :size="14" /></button>
             <button @click="handleDeleteTenue(t.id!)" class="action-btn delete" title="Supprimer la tenue"><Trash2 :size="14" /></button>
           </div>

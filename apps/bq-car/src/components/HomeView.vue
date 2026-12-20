@@ -10,8 +10,9 @@ import {
   calculateCurrentMileage,
   formatToFrenchDate
 } from '../db/queries';
-import { Plus, Info, Fuel, TrendingUp, RefreshCw, X, ShieldAlert, Edit2, Trash2 } from '@lucide/vue';
+import { Plus, Info, Fuel, TrendingUp, RefreshCw, X, ShieldAlert, Edit2, Trash2, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 // Reference RefreshCw to satisfy TypeScript compiler unused checks since it is used in the template
 if (false as boolean) {
@@ -288,6 +289,13 @@ const handleDeleteCarburant = async (id: string) => {
   }
 };
 
+const handleDuplicateCarburant = async (record: RecordEntry) => {
+  await duplicateRecord(db, record);
+  toast.success('Plein dupliqué.');
+  emit('data-updated');
+  await loadData();
+};
+
 // Utility class for color coding fuel efficiency
 const getFuelConsoClass = (conso: number) => {
   const avg = activeVehicleStats.value.avgConso;
@@ -413,6 +421,7 @@ const carbsLength = computed(() => activeVehicleCarburants.value.length);
                   <button @click="openEditModal(c)" class="action-btn edit" title="Modifier">
                     <Edit2 :size="14" />
                   </button>
+                  <button @click="handleDuplicateCarburant(c)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                   <button @click="handleDeleteCarburant(c.id!)" class="action-btn delete" title="Supprimer">
                     <Trash2 :size="14" />
                   </button>

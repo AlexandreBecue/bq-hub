@@ -6,8 +6,9 @@ import {
   getMetricsRecords, 
   formatToFrenchDate 
 } from '../db/queries';
-import { Plus, X, Ruler, Scale, ArrowUpRight, ArrowDownLeft, Edit2, Trash2 } from '@lucide/vue';
+import { Plus, X, Ruler, Scale, ArrowUpRight, ArrowDownLeft, Edit2, Trash2, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -209,6 +210,13 @@ const handleDeleteMetric = async (id: string) => {
     console.error(err);
   }
 };
+
+const handleDuplicateMetric = async (record: RecordEntry) => {
+  await duplicateRecord(db, record);
+  toast.success('Mesure dupliquée.');
+  emit('data-updated');
+  await loadData();
+};
 </script>
 
 <template>
@@ -302,6 +310,7 @@ const handleDeleteMetric = async (id: string) => {
                 <span class="item-date font-bold text-sm">{{ formatToFrenchDate(m.data.date) }}</span>
                 <div class="flex-row gap-1">
                   <button @click="openEditMetric(m)" class="action-btn edit" title="Modifier"><Edit2 :size="13" /></button>
+                  <button @click="handleDuplicateMetric(m)" class="action-btn duplicate" title="Dupliquer"><Copy :size="13" /></button>
                   <button @click="handleDeleteMetric(m.id!)" class="action-btn delete" title="Supprimer"><Trash2 :size="13" /></button>
                 </div>
               </div>

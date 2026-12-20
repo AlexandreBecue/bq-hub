@@ -4,8 +4,9 @@ import { db, type RecordEntry, generateId } from '../db/index';
 import { generateDemoData, FINANCES_COL_ID, COMPTES_COL_ID, BUDGETS_COL_ID, getComptesRecords, getBudgetsRecords } from '../db/queries';
 import { syncEngine } from '../db/google-drive';
 import BaseSettings from '@bq/theme/BaseSettings.vue';
-import { Plus, X, Edit2, Landmark, Mail, Trash2, Check } from '@lucide/vue';
+import { Plus, X, Edit2, Landmark, Mail, Trash2, Check, Copy } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
+import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -178,6 +179,12 @@ const handleDeleteCompte = async (id: string) => {
   }
 };
 
+const handleDuplicateCompte = async (record: RecordEntry) => {
+  await duplicateRecord(db, record, { nom: `${record.data.nom} (copie)` });
+  toast.success('Compte dupliqué.');
+  await loadSettingsData();
+};
+
 // Add Budget Envelope
 const handleAddBudget = async () => {
   if (!formBudget.value.nom.trim()) return;
@@ -267,6 +274,12 @@ const handleDeleteBudget = async (id: string) => {
   }
 };
 
+const handleDuplicateBudget = async (record: RecordEntry) => {
+  await duplicateRecord(db, record, { nom: `${record.data.nom} (copie)` });
+  toast.success('Enveloppe dupliquée.');
+  await loadSettingsData();
+};
+
 const handleGenerateDemo = async () => {
   await generateDemoData();
   await checkDbStatus();
@@ -320,6 +333,7 @@ const handleGenerateDemo = async () => {
               </div>
               <div class="flex-row gap-2">
                 <button @click="openEditCompte(c)" class="action-btn edit" title="Modifier"><Edit2 :size="14" /></button>
+                <button @click="handleDuplicateCompte(c)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                 <button @click="handleDeleteCompte(c.id!)" class="action-btn delete" title="Supprimer"><Trash2 :size="14" /></button>
               </div>
             </div>
@@ -350,6 +364,7 @@ const handleGenerateDemo = async () => {
               </div>
               <div class="flex-row gap-2">
                 <button @click="openEditBudgetModal(b)" class="action-btn edit" title="Modifier"><Edit2 :size="14" /></button>
+                <button @click="handleDuplicateBudget(b)" class="action-btn duplicate" title="Dupliquer"><Copy :size="14" /></button>
                 <button @click="handleDeleteBudget(b.id!)" class="action-btn delete" title="Supprimer"><Trash2 :size="14" /></button>
               </div>
             </div>
