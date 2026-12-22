@@ -23,14 +23,16 @@ const buildContext = async (question: string) => {
     const score = tokenize(text).reduce((sum, word) => sum + (terms.has(word) ? 2 : 0), 0);
     return { collection, score };
   }).sort((a: any, b: any) => b.score - a.score);
-  const relevant = scored.filter((entry: any) => entry.score > 0).slice(0, props.appName === 'bq-bank' ? 1 : props.appName === 'bq-cloth' ? 5 : 3);
-  const selected = relevant.length ? relevant : scored.slice(0, props.appName === 'bq-bank' ? 1 : props.appName === 'bq-cloth' ? 5 : 2);
+  const isLearn = props.appName === 'bq-learn';
+  const collectionLimit = isLearn ? 12 : props.appName === 'bq-bank' ? 1 : props.appName === 'bq-cloth' ? 5 : 3;
+  const relevant = scored.filter((entry: any) => entry.score > 0).slice(0, collectionLimit);
+  const selected = isLearn ? scored.slice(0, collectionLimit) : relevant.length ? relevant : scored.slice(0, props.appName === 'bq-bank' ? 1 : props.appName === 'bq-cloth' ? 5 : 2);
 
   const contextCollections = await Promise.all(selected.map(async ({ collection }: any) => {
     const allRecords = await props.db.records.where('collectionId').equals(collection.id).toArray();
     const records = allRecords.filter((record: any) => !record.deletedAt).sort((a: any, b: any) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
-    const fieldKeys = (collection.fields || []).map((field: any) => field.key).filter(Boolean).slice(0, 8);
-    const compactRecords = records.slice(0, props.appName === 'bq-bank' ? 5 : props.appName === 'bq-cloth' ? 10 : 4).map((record: any) => {
+    const fieldKeys = (collection.fields || []).map((field: any) => field.key).filter(Boolean).slice(0, isLearn ? 20 : 8);
+    const compactRecords = records.slice(0, isLearn ? 60 : props.appName === 'bq-bank' ? 5 : props.appName === 'bq-cloth' ? 10 : 4).map((record: any) => {
       const data: Record<string, unknown> = {};
       for (const key of fieldKeys) {
         const value = record.data?.[key];
@@ -42,14 +44,14 @@ const buildContext = async (question: string) => {
     return {
       id: collection.id,
       name: collection.name,
-      fields: (collection.fields || []).slice(0, 12).map((field: any) => ({ key: field.key, name: field.name, type: field.type, options: field.options?.slice(0, 12) })),
+      fields: (collection.fields || []).slice(0, isLearn ? 20 : 12).map((field: any) => ({ key: field.key, name: field.name, type: field.type, options: field.options?.slice(0, 12) })),
       records: compactRecords
     };
   }));
 
   // Hard cap the data sent to Gemini. Bank sends at most five records from one collection.
   let context = { collections: contextCollections };
-  while (JSON.stringify(context).length > (props.appName === 'bq-cloth' ? 10000 : 6000)) {
+  while (JSON.stringify(context).length > (isLearn ? 30000 : props.appName === 'bq-cloth' ? 10000 : 6000)) {
     const largest = context.collections.reduce((best, item) => item.records.length > best.records.length ? item : best, context.collections[0]);
     if (!largest?.records.length) break;
     largest.records.pop();
@@ -122,14 +124,16 @@ const applyAction = async (action: Action) => {
     const allowedKeys = new Set((collection.fields || []).map((field: any) => field.key));
     const data = Object.fromEntries(Object.entries(action.data).filter(([field]) => allowedKeys.has(field)));
     if (!Object.keys(data).length) throw new Error('La proposition ne contient aucun champ reconnu par cette collection.');
+    // Vue wraps proposal objects in proxies; IndexedDB structured clone cannot store them.
+    const safeData = JSON.parse(JSON.stringify(data));
     if (action.type === 'update') {
       const existing = await props.db.records.get(action.recordId);
       if (!existing || existing.collectionId !== action.collectionId || existing.deletedAt) throw new Error('Enregistrement introuvable ou supprimé.');
-      await props.db.records.update(action.recordId, { data: { ...existing.data, ...data }, updatedAt: Date.now() });
+      await props.db.records.update(action.recordId, { data: { ...existing.data, ...safeData }, updatedAt: Date.now() });
     } else {
       const now = Date.now();
       const id = `rec-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`;
-      await props.db.records.add({ id, collectionId: action.collectionId, data, createdAt: now, updatedAt: now });
+      await props.db.records.add({ id, collectionId: action.collectionId, data: safeData, createdAt: now, updatedAt: now });
     }
     actions.value = actions.value.filter(item => item.proposalId !== action.proposalId);
     messages.value.push({ role: 'assistant', text: `Appliqué : ${action.summary}` });

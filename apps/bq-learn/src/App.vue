@@ -64,7 +64,7 @@ onMounted(async () => {
         v-if="activeTab === 'home'" 
         :key="'home-' + viewKey" 
         @data-updated="triggerDataUpdate" 
-        @start-revision="startRevisionSession"
+        @start-session="startRevisionSession"
       />
       <RevisionView 
         v-else-if="activeTab === 'revision'" 

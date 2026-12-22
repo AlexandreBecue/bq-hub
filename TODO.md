@@ -142,3 +142,6 @@ Ces tâches concernent l'homogénéisation de l'expérience utilisateur et de la
 * [x] **bq-coach** : personnalisation du matériel, du catalogue d’exercices, des sports cardio, du planning hebdomadaire et des modèles de séance
 * [x] **bq-learn** : l'assistant IA peut proposer la création ou la modification de données, à confirmer avant l'enregistrement.
 * [x] **bq-bank** : pouvoir gérer les modèles comme actuellement dans bq-graph
+* [x] **bq-learn** : Impossible de lancer une séance de révision (l’événement émis par HomeView ne correspondait pas à celui écouté par App.vue)
+* [x] **bq-hub** : Gemini n’est pas cloisonné par app et il ne connaît rien d’autre que le contexte partagé, c'est quasi impossible d’avoir une conversation avec (contexte bq-learn étendu aux collections, champs et cartes du deck pour permettre des demandes de création plus complètes)
+* [x] **bq-cloth** : Insertion avec Gemini KO : "Failed to execute 'add' on 'IDBObjectStore': [object Object] could not be cloned. DataCloneError: Failed to execute 'add' on 'IDBObjectStore': [object Object] could not be cloned." (données de proposition dé-proxifiées avant écriture IndexedDB)
