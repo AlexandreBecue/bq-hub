@@ -2,7 +2,7 @@ import { BQDriveSync } from '@bq/db-sync';
 import { db } from './index';
 
 // Instantiate the shared sync engine with BQPlay's database and backup file name
-export const syncEngine = new BQDriveSync(db, 'bq-hub-sync.json');
+export const syncEngine = new BQDriveSync(db, 'bq-hub-sync.json', 'bq-play');
 
 // Re-export reactive states for UI components
 export const isDriveConnected = syncEngine.isDriveConnected;

@@ -406,13 +406,15 @@ const displayList = computed(() => {
           </p>
 
           <div class="card-actions">
-            <button class="btn btn-primary btn-sm" @click="handleMarkAsWatched(item)">
-              <Check class="inline-icon" /> Je l'ai vu !
+            <button class="action-btn mark-watched" @click="handleMarkAsWatched(item)" title="Je l'ai vu" aria-label="Je l'ai vu">
+              <Check :size="16" />
             </button>
-            <button class="btn btn-secondary btn-sm" @click="handleRemove(item.id)">
-              <Trash2 class="inline-icon" /> Retirer
+            <button class="action-btn duplicate" @click="handleDuplicateWatchlistItem(item)" title="Dupliquer" aria-label="Dupliquer">
+              <Copy :size="16" />
             </button>
-            <button class="btn btn-neutral btn-sm" @click="handleDuplicateWatchlistItem(item)" title="Dupliquer"><Copy class="inline-icon" /> Dupliquer</button>
+            <button class="action-btn delete" @click="handleRemove(item.id)" title="Supprimer de la liste À voir" aria-label="Supprimer de la liste À voir">
+              <Trash2 :size="16" />
+            </button>
           </div>
         </div>
       </div>
@@ -697,9 +699,16 @@ const displayList = computed(() => {
 
 .card-actions {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.4rem;
+}
+
+.mark-watched:hover {
+  color: var(--color-success) !important;
+  background-color: color-mix(in srgb, var(--color-success) 15%, transparent) !important;
 }
 
 .inline-icon {

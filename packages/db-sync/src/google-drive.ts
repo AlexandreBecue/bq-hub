@@ -1,9 +1,29 @@
 import { ref } from 'vue';
+import type { Table } from 'dexie';
 import type { BQDatabase, CollectionSchema, RecordEntry, SavedView, RecordTemplate } from './index';
+
+const SHARED_COLLECTION_IDS_BY_APP: Record<string, string[]> = {
+  'bq-bank': ['col-9w4b1v8zp'],
+  'bq-car': ['col-9w4b1v8zp'],
+  'bq-cook': ['col-9w4b1v8zp'],
+  'bq-health': ['col-9w4b1v8zp']
+};
+
+const stableStringify = (value: any): string => JSON.stringify(value, (_key, item) => {
+  if (!item || Array.isArray(item) || typeof item !== 'object') return item;
+  return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+});
+
+const settingSignature = (value: string): string => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(36);
+};
 
 export class BQDriveSync {
   private db: BQDatabase;
   private syncFileName: string;
+  private appPrefix: string;
 
   // Reactive States for Google Drive Sync
   public isDriveConnected = ref(localStorage.getItem('bq_drive_connected') === 'true');
@@ -13,9 +33,69 @@ export class BQDriveSync {
 
   private googleGisClient: any = null;
 
-  constructor(db: BQDatabase, syncFileName: string = 'bq-hub-sync.json') {
+  constructor(db: BQDatabase, syncFileName: string = 'bq-hub-sync.json', appPrefix: string = 'bq-graph') {
     this.db = db;
     this.syncFileName = syncFileName;
+    this.appPrefix = appPrefix.toLowerCase();
+  }
+
+  private isAppCollection(collection: CollectionSchema): boolean {
+    return this.appPrefix === 'bq-graph' ||
+      (SHARED_COLLECTION_IDS_BY_APP[this.appPrefix] || []).includes(collection.id) ||
+      collection.name.toLowerCase().startsWith(this.appPrefix);
+  }
+
+  private scopeBackup(data: any) {
+    const collections = (data?.collections || []).filter((collection: CollectionSchema) => this.isAppCollection(collection));
+    const sharedCollectionIds = SHARED_COLLECTION_IDS_BY_APP[this.appPrefix] || [];
+    const collectionIds = new Set([...collections.map((collection: CollectionSchema) => collection.id), ...sharedCollectionIds]);
+    return {
+      collections,
+      records: (data?.records || []).filter((record: RecordEntry) => collectionIds.has(record.collectionId)),
+      views: (data?.views || []).filter((view: SavedView) => collectionIds.has(view.collectionId)),
+      templates: (data?.templates || []).filter((template: RecordTemplate) => collectionIds.has(template.collectionId))
+    };
+  }
+
+  private async getLocalScopedData() {
+    const collections = (await this.db.collections.toArray()).filter(collection => this.isAppCollection(collection));
+    if (this.appPrefix === 'bq-graph') {
+      const [records, views, templates] = await Promise.all([
+        this.db.records.toArray(), this.db.views.toArray(), this.db.templates.toArray()
+      ]);
+      return { collections, records, views, templates };
+    }
+
+    const sharedCollectionIds = SHARED_COLLECTION_IDS_BY_APP[this.appPrefix] || [];
+    const collectionIds = [...new Set([...collections.map(collection => collection.id), ...sharedCollectionIds])];
+    if (!collectionIds.length) return { collections, records: [], views: [], templates: [] };
+    const [records, views, templates] = await Promise.all([
+      this.db.records.where('collectionId').anyOf(collectionIds).toArray(),
+      this.db.views.where('collectionId').anyOf(collectionIds).toArray(),
+      this.db.templates.where('collectionId').anyOf(collectionIds).toArray()
+    ]);
+    return { collections, records, views, templates };
+  }
+
+  private mergeCloudList<T extends { id?: string; createdAt?: number; updatedAt?: number }>(cloudList: T[], localList: T[]): T[] {
+    const map = new Map<string, T>(cloudList.filter(item => item.id).map(item => [item.id!, item]));
+    for (const localItem of localList) {
+      if (!localItem.id) continue;
+      const cloudItem = map.get(localItem.id);
+      const localTime = localItem.updatedAt || localItem.createdAt || 0;
+      const cloudTime = cloudItem?.updatedAt || cloudItem?.createdAt || 0;
+      if (!cloudItem || localTime >= cloudTime) map.set(localItem.id, localItem);
+    }
+    return Array.from(map.values());
+  }
+
+  private async writeChangedRows(table: Table<any, any>, localList: any[], mergedList: any[]) {
+    const localById = new Map(localList.filter(item => item.id).map(item => [item.id, item]));
+    const changed = mergedList.filter(item => {
+      const local = localById.get(item.id);
+      return !local || JSON.stringify(local) !== JSON.stringify(item);
+    });
+    if (changed.length) await table.bulkPut(changed);
   }
 
   /**
@@ -182,7 +262,7 @@ export class BQDriveSync {
       JSON.stringify(metadata) +
       delimiter +
       'Content-Type: application/json\r\n\r\n' +
-      JSON.stringify(backupData, null, 2) +
+      JSON.stringify(backupData) +
       closeDelimiter;
 
     const url = fileId 
@@ -253,14 +333,21 @@ export class BQDriveSync {
       '-active-vehicle',
       '-active-context',
       '-active-collection-id',
-      '-active-session'
+      '-active-session',
+      'bq_settings_sync_signatures'
     ];
 
     let timestamps: Record<string, number> = {};
+    let signatures: Record<string, string> = {};
     try {
       timestamps = JSON.parse(localStorage.getItem('bq_settings_timestamps') || '{}');
     } catch {
       timestamps = {};
+    }
+    try {
+      signatures = JSON.parse(localStorage.getItem('bq_settings_sync_signatures') || '{}');
+    } catch {
+      signatures = {};
     }
 
     for (let i = 0; i < localStorage.length; i++) {
@@ -271,12 +358,18 @@ export class BQDriveSync {
 
       const val = localStorage.getItem(key);
       if (val !== null) {
+        const signature = settingSignature(val);
+        if (signatures[key] && signatures[key] !== signature) timestamps[key] = Date.now();
+        else if (!timestamps[key]) timestamps[key] = Date.now();
+        signatures[key] = signature;
         settings[key] = {
           val,
-          time: timestamps[key] || Date.now()
+          time: timestamps[key]
         };
       }
     }
+    localStorage.setItem('bq_settings_timestamps', JSON.stringify(timestamps));
+    localStorage.setItem('bq_settings_sync_signatures', JSON.stringify(signatures));
     return settings;
   }
 
@@ -287,10 +380,16 @@ export class BQDriveSync {
     const local = this.exportLocalSettings();
     const merged: Record<string, { val: string; time: number }> = { ...local };
     let timestamps: Record<string, number> = {};
+    let signatures: Record<string, string> = {};
     try {
       timestamps = JSON.parse(localStorage.getItem('bq_settings_timestamps') || '{}');
     } catch {
       timestamps = {};
+    }
+    try {
+      signatures = JSON.parse(localStorage.getItem('bq_settings_sync_signatures') || '{}');
+    } catch {
+      signatures = {};
     }
 
     for (const [key, cloudEntry] of Object.entries(cloudSettings)) {
@@ -301,40 +400,33 @@ export class BQDriveSync {
       if (!localEntry) {
         localStorage.setItem(key, cloudVal);
         timestamps[key] = cloudTime || Date.now();
+        signatures[key] = settingSignature(cloudVal);
         merged[key] = { val: cloudVal, time: timestamps[key] };
       } else if (cloudTime > (localEntry.time || 0)) {
         localStorage.setItem(key, cloudVal);
         timestamps[key] = cloudTime;
+        signatures[key] = settingSignature(cloudVal);
         merged[key] = { val: cloudVal, time: cloudTime };
       }
     }
 
     localStorage.setItem('bq_settings_timestamps', JSON.stringify(timestamps));
+    localStorage.setItem('bq_settings_sync_signatures', JSON.stringify(signatures));
     return merged;
   }
 
   public async syncMergeDatabase(cloudData: any): Promise<boolean> {
-    const cloudCollections: CollectionSchema[] = cloudData.collections || [];
-    const cloudRecords: RecordEntry[] = cloudData.records || [];
-    const cloudViews: SavedView[] = cloudData.views || [];
-    const cloudTemplates: RecordTemplate[] = cloudData.templates || [];
-
-    const localCollections = await this.db.collections.toArray();
-    const localRecords = await this.db.records.toArray();
-    const localViews = await this.db.views.toArray();
-    const localTemplates = await this.db.templates.toArray();
-
-    // Merge each table
-    const mergedCollections = this.mergeLists(localCollections, cloudCollections);
-    const mergedRecords = this.mergeLists(localRecords, cloudRecords);
-    const mergedViews = this.mergeLists(localViews, cloudViews);
-    const mergedTemplates = this.mergeLists(localTemplates, cloudTemplates);
-
+    const cloudScope = this.scopeBackup(cloudData);
+    const localScope = await this.getLocalScopedData();
+    const mergedCollections = this.mergeLists(localScope.collections, cloudScope.collections);
+    const mergedRecords = this.mergeLists(localScope.records, cloudScope.records);
+    const mergedViews = this.mergeLists(localScope.views, cloudScope.views);
+    const mergedTemplates = this.mergeLists(localScope.templates, cloudScope.templates);
     await this.db.transaction('rw', [this.db.collections, this.db.records, this.db.views, this.db.templates], async () => {
-      for (const c of mergedCollections) await this.db.collections.put(c);
-      for (const r of mergedRecords) await this.db.records.put(r);
-      for (const v of mergedViews) await this.db.views.put(v);
-      for (const t of mergedTemplates) await this.db.templates.put(t);
+      await this.writeChangedRows(this.db.collections, localScope.collections, mergedCollections);
+      await this.writeChangedRows(this.db.records, localScope.records, mergedRecords);
+      await this.writeChangedRows(this.db.views, localScope.views, mergedViews);
+      await this.writeChangedRows(this.db.templates, localScope.templates, mergedTemplates);
     });
 
     return true;
@@ -351,17 +443,11 @@ export class BQDriveSync {
       const token = tokenOverride || await this.getValidAuthToken();
       const fileId = await this.findSyncFileId(token);
       
-      const localCollections = await this.db.collections.toArray();
-      const localRecords = await this.db.records.toArray();
-      const localViews = await this.db.views.toArray();
-      const localTemplates = await this.db.templates.toArray();
+      const localData = await this.getLocalScopedData();
       
       const localBackup = {
         version: 2,
-        collections: localCollections,
-        records: localRecords,
-        views: localViews,
-        templates: localTemplates,
+        ...localData,
         settings: this.exportLocalSettings(),
         exportedAt: Date.now()
       };
@@ -380,23 +466,39 @@ export class BQDriveSync {
         const mergedSettings = this.mergeSettings(cloudBackup.settings || {});
         
         // Get the freshly merged database state to save it back to the Cloud
-        const mergedCollections = await this.db.collections.toArray();
-        const mergedRecords = await this.db.records.toArray();
-        const mergedViews = await this.db.views.toArray();
-        const mergedTemplates = await this.db.templates.toArray();
+        const mergedLocalData = await this.getLocalScopedData();
+        const mergedCollections = this.mergeCloudList(cloudBackup.collections || [], mergedLocalData.collections);
+        const mergedRecords = this.mergeCloudList(cloudBackup.records || [], mergedLocalData.records);
+        const mergedViews = this.mergeCloudList(cloudBackup.views || [], mergedLocalData.views);
+        const mergedTemplates = this.mergeCloudList(cloudBackup.templates || [], mergedLocalData.templates);
         
         const mergedBackup = {
+          ...cloudBackup,
           version: 2,
           collections: mergedCollections,
           records: mergedRecords,
           views: mergedViews,
           templates: mergedTemplates,
           settings: mergedSettings,
-          exportedAt: Date.now()
+          exportedAt: cloudBackup.exportedAt || Date.now()
         };
-        
-        this.syncStatusMsg.value = 'Mise à jour du fichier sur Google Drive...';
-        await this.uploadCloudData(token, mergedBackup, fileId);
+        const cloudContent = stableStringify({
+          version: cloudBackup.version,
+          collections: cloudBackup.collections || [], records: cloudBackup.records || [],
+          views: cloudBackup.views || [], templates: cloudBackup.templates || [], settings: cloudBackup.settings || {}
+        });
+        const mergedContent = stableStringify({
+          version: mergedBackup.version,
+          collections: mergedBackup.collections, records: mergedBackup.records,
+          views: mergedBackup.views, templates: mergedBackup.templates, settings: mergedBackup.settings
+        });
+        if (mergedContent !== cloudContent) {
+          this.syncStatusMsg.value = 'Mise à jour du fichier sur Google Drive...';
+          mergedBackup.exportedAt = Date.now();
+          await this.uploadCloudData(token, mergedBackup, fileId);
+        } else {
+          this.syncStatusMsg.value = 'Aucune modification à synchroniser.';
+        }
       }
       
       const now = new Date();
