@@ -32,7 +32,7 @@ const buildContext = async (question: string) => {
     const allRecords = await props.db.records.where('collectionId').equals(collection.id).toArray();
     const records = allRecords.filter((record: any) => !record.deletedAt).sort((a: any, b: any) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
     const fieldKeys = (collection.fields || []).map((field: any) => field.key).filter(Boolean).slice(0, isLearn ? 20 : 8);
-    const compactRecords = records.slice(0, isLearn ? 60 : props.appName === 'bq-bank' ? 5 : props.appName === 'bq-cloth' ? 10 : 4).map((record: any) => {
+    const compactRecords = records.slice(0, isLearn ? 200 : props.appName === 'bq-bank' ? 5 : props.appName === 'bq-cloth' ? 10 : 4).map((record: any) => {
       const data: Record<string, unknown> = {};
       for (const key of fieldKeys) {
         const value = record.data?.[key];
@@ -51,7 +51,7 @@ const buildContext = async (question: string) => {
 
   // Hard cap the data sent to Gemini. Bank sends at most five records from one collection.
   let context = { collections: contextCollections };
-  while (JSON.stringify(context).length > (isLearn ? 30000 : props.appName === 'bq-cloth' ? 10000 : 6000)) {
+  while (JSON.stringify(context).length > (isLearn ? 80000 : props.appName === 'bq-cloth' ? 10000 : 6000)) {
     const largest = context.collections.reduce((best, item) => item.records.length > best.records.length ? item : best, context.collections[0]);
     if (!largest?.records.length) break;
     largest.records.pop();
@@ -73,9 +73,11 @@ const send = async () => {
   loading.value = true;
   try {
     const context = await buildContext(text);
-    const systemInstruction = `Tu es l'assistant Gemini de ${props.appName}. Réponds en français et utilise uniquement le contexte fourni pour parler des données. Le contexte est volontairement limité aux collections les plus pertinentes et à quelques enregistrements récents. Si une information manque, demande une précision au lieu de l'inventer.
+    const isLearn = props.appName === 'bq-learn';
+    const systemInstruction = `Tu es l'assistant Gemini de ${props.appName}. Réponds en français. Le contexte fourni décrit les données de l'application : appuie-toi dessus pour identifier les collections, les enregistrements existants et les changements à effectuer. Tu peux utiliser tes connaissances générales fiables pour répondre aux demandes de contenu (par exemple des pays et capitales) ; ne demande pas à l'utilisateur de fournir lui-même une liste de faits que tu peux établir. Si une notion est réellement ambiguë, annonce brièvement le critère retenu et avance avec l'interprétation la plus courante. Ne prétends jamais qu'une donnée existe si elle n'apparaît pas dans le contexte.
+${isLearn ? 'Pour bq-learn, quand l’utilisateur demande de compléter un deck, repère le deck d’après son nom et sa description, examine toutes les flashcards fournies qui lui sont liées, puis propose les cartes manquantes en évitant les doublons. Pour « tous les pays européens », utilise la liste usuelle des États souverains généralement considérés européens, en incluant les États transcontinentaux et en signalant le cas particulier du Kosovo dans ta réponse. Crée les cartes par lots si nécessaire, sans demander à l’utilisateur de recopier la liste.' : ''}
 Tu peux préparer des créations ou modifications, mais ne supprime jamais de données. Retourne uniquement un JSON strict: {"reply":"réponse naturelle","actions":[{"type":"create|update","collectionId":"id exact du contexte","recordId":"id exact requis pour update","summary":"changement résumé","data":{}}]}.
-Ne propose une action que si l'utilisateur la demande ou demande explicitement une suggestion de changement. Pour chaque création/modification, utilise uniquement les champs du schéma de la collection, conserve les valeurs existantes lors d'une modification, et n'invente pas d'identifiants. Chaque action sera affichée et appliquée seulement après confirmation de l'utilisateur. Maximum 3 actions par réponse. Ne répète pas les actions des messages précédents.`;
+Ne propose une action que si l'utilisateur la demande ou demande explicitement une suggestion de changement. Pour chaque création/modification, utilise uniquement les champs du schéma de la collection, conserve les valeurs existantes lors d'une modification, et n'invente pas d'identifiants. Chaque action sera affichée et appliquée seulement après confirmation de l'utilisateur. ${isLearn ? 'Tu peux proposer jusqu’à 50 actions par réponse pour compléter un deck ; si le travail dépasse cette limite, indique clairement qu’il reste un lot à proposer et continue au message suivant sans répéter les actions déjà proposées.' : 'Maximum 3 actions par réponse.'} Ne répète pas les actions des messages précédents.`;
     const contents = [
       ...history.slice(-4).map(message => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.text.slice(0, 600) }] })),
       { role: 'user', parts: [{ text: `CONTEXTE PERTINENT (taille plafonnée):\n${JSON.stringify(context)}\n\nDemande: ${text.slice(0, 2000)}` }] }
@@ -88,7 +90,7 @@ Ne propose une action que si l'utilisateur la demande ou demande explicitement u
       try {
         response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${getGeminiModel()}:generateContent?key=${key}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } })
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: { responseMimeType: 'application/json', temperature: 0.4, maxOutputTokens: isLearn ? 12000 : 4096 } })
         });
       } catch (error: any) {
         if (error?.name === 'AbortError') throw new Error('Gemini ne répond pas après 45 secondes. Vérifie le modèle sélectionné ou réessaie.');
@@ -107,7 +109,7 @@ Ne propose une action que si l'utilisateur la demande ou demande explicitement u
     const validCollectionIds = new Set(context.collections.map(collection => collection.id));
     const proposals = Array.isArray(parsed.actions) ? parsed.actions.filter((action: any) =>
       ['create', 'update'].includes(action?.type) && validCollectionIds.has(action.collectionId) && action.data && typeof action.data === 'object' && typeof action.summary === 'string' && (action.type !== 'update' || typeof action.recordId === 'string')
-    ).slice(0, 3) : [];
+    ).slice(0, props.appName === 'bq-learn' ? 50 : 3) : [];
     actions.value.push(...proposals.map((action: any, index: number) => ({ ...action, proposalId: `${Date.now()}-${index}` })));
   } catch (error: any) {
     console.error(`Erreur assistant Gemini ${props.appName}:`, error);
@@ -142,6 +144,10 @@ const applyAction = async (action: Action) => {
   }
 };
 
+const applyAllActions = async () => {
+  for (const action of [...actions.value]) await applyAction(action);
+};
+
 const close = () => { opened.value = false; };
 const endConversation = () => {
   messages.value = [];
@@ -166,6 +172,9 @@ const endConversation = () => {
             <details><summary>Champs proposés</summary><pre>{{ JSON.stringify(action.data, null, 2) }}</pre></details>
             <div class="flex-row gap-2 mt-2"><button class="btn btn-primary btn-sm" @click="applyAction(action)"><Check :size="14" /> Confirmer</button><button class="btn btn-neutral btn-sm" @click="actions = actions.filter(item => item.proposalId !== action.proposalId)"><Trash2 :size="14" /> Refuser</button></div>
           </article>
+          <div v-if="appName === 'bq-learn' && actions.length > 1" class="flex-row justify-end">
+            <button class="btn btn-primary btn-sm" @click="applyAllActions"><Check :size="14" /> Confirmer toutes les propositions ({{ actions.length }})</button>
+          </div>
           <p v-if="loading" class="text-sub">Gemini prépare sa réponse…</p>
         </div>
         <form class="assistant-compose" @submit.prevent="send"><textarea v-model="prompt" rows="3" placeholder="Pose une question ou demande une modification…" :disabled="loading" /><button class="btn btn-primary" :disabled="loading || !prompt.trim()"><Send :size="15" /> Envoyer</button></form>
