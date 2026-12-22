@@ -55,7 +55,7 @@ Elle résout le problème de la saisie manuelle fastidieuse grâce à l'autocomp
 * **Validation de visionnage** : Le bouton **« ✅ Je l'ai vu ! »** transfère le film de la Watchlist vers le Débrief.
 
 ### 5. ⚙️ Paramètres & Synchronisation (`SettingsView`)
-* **Synchronisation Cloud unifiée** : Intégration de `<BaseSettings />` (`@bq/theme`) connectée à Google Drive via `@bq/db-sync` et le fichier central `bq-metrics-sync.json`.
+* **Synchronisation Google Drive** : Les collections `bq-watch` sont synchronisées dans le fichier commun `bq-hub-sync.json` via `<BaseSettings />` et `@bq/db-sync`.
 * **Configuration des clés API** :
   * Clé API **Google Gemini** (Google AI Studio, 100% gratuite).
   * Clé API **TMDB** (optionnelle, clé par défaut intégrée).

@@ -10,7 +10,7 @@
 * **Ludothèque fusionnée** : Fini la séparation stricte de tes jeux. Tout est rassemblé au même endroit, distingué par un simple champ `Type de jeu` (Société vs Vidéo).
 * **Filtres de recherche** : Recherche instantanée par nom, plateforme ou type de jeu, et filtrage de progression (Jamais joué, En cours, Terminé, 100% - idéal pour ton backlog de jeux vidéo).
 * **Auto-Migration Rétroactive** :
-  * Au premier démarrage de l'app, un script d'auto-migration scanne tes anciennes tables d'inventaire séparées de `bq-metrics` (`col-03eraqmvo` : Jeux vidéo, et `col-h9eomlsdp` / `col-jeux-societe` : Jeux de société) et **copie automatiquement l'intégralité de tes jeux** dans ta nouvelle collection unifiée sans aucune perte de données !
+  * Au premier démarrage de l'app, un script d'auto-migration scanne tes anciennes tables d'inventaire (`col-03eraqmvo` : Jeux vidéo, et `col-h9eomlsdp` / `col-jeux-societe` : Jeux de société) et **copie automatiquement l'intégralité de tes jeux** dans ta nouvelle collection unifiée sans aucune perte de données !
 
 ### 🎲 Scorecard (Calculateur de Score en Direct)
 * **Configuration rapide** : Sélectionne le jeu dans ta ludothèque, renseigne tes joueurs sous forme de puces interactives, et définis un score limite (ex : 100 points).
@@ -24,13 +24,13 @@
 * **Drawer détaillé par manches** : Clique sur une partie de l'historique pour déplier une table détaillant le score de chaque joueur manche par manche ! Idéal pour revivre tes plus belles victoires.
 
 ### ⚙️ Options & Paramètres
-* **Synchronisation Cloud (Google Drive)** : Synchronisation automatique en tâche de fond de tes scores et de ta ludothèque avec ton fichier global `bq-metrics-sync.json`.
+* **Synchronisation Google Drive** : Les collections `bq-play` sont synchronisées dans le fichier commun `bq-hub-sync.json`.
 
 ---
 
 ## 💾 Modèle de Données (Dexie / @bq/db-sync)
 
-L'application utilise une base IndexedDB locale hors-ligne (`BQPlayDatabase`) et réutilise les identifiants de collections de `bq-metrics` :
+L'application utilise une base IndexedDB locale hors-ligne (`BQPlayDatabase`) et conserve les identifiants historiques de ses collections :
 
 1. **`Ludothèque` (ID : `col-v9p4k1m8s`)**
    * `nom` (text, required)
@@ -44,7 +44,7 @@ L'application utilise une base IndexedDB locale hors-ligne (`BQPlayDatabase`) et
 
 2. **`Sessions de Jeu` (ID : `col-r8t5w2q3n`)**
    * `date` (date, required)
-   * `jeu` (text, required - stocke le nom du jeu pour bq-metrics)
+   * `jeu` (text, required - stocke le nom du jeu dans la ludothèque locale)
    * `participants` (tags, required)
    * `score_limite` (number)
    * `vainqueur` (text, required)

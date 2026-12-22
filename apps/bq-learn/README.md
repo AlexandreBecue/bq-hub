@@ -31,5 +31,5 @@
 
 ## 🔗 Interconnexions avec l'écosystème
 
-* **Avec `bq-metrics`** : Permet de suivre des graphiques de progression (le nombre de cartes apprises, le profil d'oubli, le taux de réussite par thématique, le nombre de cartes prévues par jour sur le mois à venir).
+* **Avec `bq-graph`** : Permet d'explorer des graphiques de progression (cartes apprises, profil d'oubli, taux de réussite par thème et cartes prévues).
 * **Synchronisation Google Drive** : Toutes tes fiches de révision sont partagées sur ton compte Google Drive de manière transparente, te permettant d'apprendre une notion sur ton PC et de la réviser dans le bus sur ton téléphone de manière transparente.

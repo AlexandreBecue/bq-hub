@@ -1,6 +1,6 @@
 # 🩺 bq-health (v0)
 
-**bq-health** est ton carnet de santé personnel, numérique, sécurisé, mobile-first et hors-ligne. Elle est conçue pour remplacer la saisie médicale éparse dans `bq-metrics` par un carnet de santé complet qui gère ton profil d'urgence, planifie tes pilules journalières, suit tes vaccins historiques et tes courbes de poids, tout en envoyant tes frais de santé directement vers ton portefeuille bancaire.
+**bq-health** est ton carnet de santé personnel, mobile-first et hors-ligne. Il gère ton profil d'urgence, planifie tes traitements, suit tes vaccins et ton historique médical, et peut envoyer les frais de santé vers ton portefeuille bancaire.
 
 ---
 
@@ -33,7 +33,7 @@
 
 ### ⚙️ Options & Paramètres
 * **Édition du Profil ICE** : Configure ton groupe sanguin, tes allergies et tes contacts d'urgence.
-* **Synchronisation Cloud (Google Drive)** : Synchronisation automatique en tâche de fond avec ton fichier de sauvegarde unique `bq-metrics-sync.json`.
+* **Synchronisation Google Drive** : Les collections `bq-health` sont synchronisées dans le fichier commun `bq-hub-sync.json`; l'inbox de suggestions financières reste partagée avec les apps concernées.
 
 ---
 

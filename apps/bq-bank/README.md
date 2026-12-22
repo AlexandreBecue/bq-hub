@@ -1,6 +1,6 @@
 # 💰 bq-bank (v0)
 
-**bq-bank** est ton application de gestion financière optimisée, mobile-first et hors-ligne. Elle est conçue pour remplacer la saisie financière complexe de `bq-metrics` par un carnet de comptes ergonomique et intelligent, capable de calculer tes soldes en temps réel, de suivre tes enveloppes budgétaires et d'importer tes dépenses depuis d'autres applications en un clic.
+**bq-bank** est ton application de gestion financière optimisée, mobile-first et hors-ligne. Elle propose un carnet de comptes ergonomique, capable de calculer tes soldes en temps réel, de suivre tes enveloppes budgétaires et d'importer tes dépenses depuis d'autres applications en un clic.
 
 ---
 
@@ -26,13 +26,13 @@
 ### ⚙️ Options & Paramètres
 * **Gestionnaire de Comptes** : Ajoute de nouveaux comptes, initialise leur solde bancaire de départ ou archive/désactive les anciens comptes vendus ou clôturés.
 * **Gestionnaire d'Enveloppes Budgétaires** : Définis tes enveloppes et ajuste leurs plafonds mensuels.
-* **Synchronisation Cloud (Google Drive)** : Intégration native avec `@bq/db-sync` pour sauvegarder et fusionner tes finances dans le fichier global `bq-metrics-sync.json`.
+* **Synchronisation Google Drive** : `@bq/db-sync` synchronise les collections `bq-bank` dans le fichier commun `bq-hub-sync.json`; l'inbox financière est partagée avec les apps qui déposent des suggestions.
 
 ---
 
 ## 💾 Modèle de Données (Dexie / @bq/db-sync)
 
-L'application utilise une base IndexedDB locale hors-ligne (`BQBankDatabase`) et réutilise les identifiants de collections de `bq-metrics` pour une compatibilité totale :
+L'application utilise une base IndexedDB locale hors-ligne (`BQBankDatabase`) et conserve les identifiants historiques de ses collections :
 
 1. **`Finances` (ID : `col-t2scpu7k7`)**
    * `date` (date, required)

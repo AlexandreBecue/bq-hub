@@ -1,6 +1,6 @@
 # 👕 bq-cloth (v0)
 
-**bq-cloth** est ton application de garde-robe connectée et de suggestions intelligentes de tenues quotidiennes. Elle est conçue pour remplacer la saisie générique de tes vêtements dans `bq-metrics` par une interface taillée sur mesure pour gérer ton dressing, forcer la rotation de tes vêtements par contexte, et automatiser le suivi de tes lessives.
+**bq-cloth** est ton application de garde-robe connectée et de suggestions intelligentes de tenues quotidiennes. Son interface gère ton dressing, la rotation des vêtements par contexte et le suivi des lessives.
 
 ---
 
@@ -26,13 +26,13 @@
 ### ⚙️ Options & Préférences
 * **Configuration générale** : Choix de ta ville pour la météo et configuration du délai de séchage (en heures).
 * **Gestionnaire de Tenues Types** : Crée tes associations favorites de vêtements, configure leur température idéale et leur contexte d'usage.
-* **Sauvegarde Cloud (Google Drive)** : Intégration native avec `@bq/db-sync` pour synchroniser tes données en tâche de fond de manière transparente avec ton fichier global `bq-metrics-sync.json`.
+* **Synchronisation Google Drive** : `@bq/db-sync` synchronise les collections `bq-cloth` dans le fichier commun `bq-hub-sync.json`.
 
 ---
 
 ## 💾 Modèle de Données (Dexie / @bq/db-sync)
 
-L'application utilise une base IndexedDB locale hors-ligne (`BQClothDatabase`) et réutilise les identifiants de collections de `bq-metrics` pour une compatibilité totale :
+L'application utilise une base IndexedDB locale hors-ligne (`BQClothDatabase`) et conserve les identifiants historiques de ses collections :
 
 1. **`Inventaire - Vêtements` (ID : `col-41w5uphny`)**
    * `nom` (text, required)

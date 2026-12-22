@@ -2,7 +2,7 @@
 
 > L'assistant culinaire intelligent, mobile-first et hors-ligne pour la planification de repas, la gestion de recettes et les listes de courses interactives.
 
-**bq-cook** est une micro-app spécialisée conçue pour fonctionner en symbiose avec **bq-metrics**. Alors que `bq-metrics` centralise et analyse toutes les données de ton quotidien sous forme de tableaux et graphiques génériques, `bq-cook` t'offre une interface sur-mesure, ergonomique et moderne, optimisée spécifiquement pour un usage en cuisine et au supermarché.
+**bq-cook** est une micro-app spécialisée de l'écosystème bq-hub, optimisée pour planifier les repas, cuisiner et faire les courses. Elle partage le design system du hub et peut transmettre des suggestions financières à `bq-bank`.
 
 ---
 
@@ -16,36 +16,15 @@
 
 ---
 
-## ☁️ Architecture de Synchronisation Google Drive
+## ☁️ Synchronisation Google Drive
 
-Pour éviter les limitations de sécurité des navigateurs (Same-Origin Policy), `bq-cook` et `bq-metrics` possèdent chacun leur propre base IndexedDB locale mais communiquent et partagent leurs données de manière extrêmement élégante via **Google Drive** :
+`bq-cook` possède sa propre base IndexedDB et synchronise ses collections dans le fichier commun `bq-hub-sync.json`, stocké dans le dossier privé `appDataFolder` de Google Drive. Le moteur `@bq/db-sync` sélectionne les collections `bq-cook`, puis les enregistrements, vues et modèles rattachés. L’inbox de suggestions financières (`col-9w4b1v8zp`) est partagée avec `bq-bank`, `bq-car` et `bq-health`.
 
-```
-     [ bq-metrics ]                                  [ bq-cook ]
-      (App Globale)                                  (App Cuisine)
-           │                                              │
-     ┌─────┴────────┐                               ┌─────┴────────┐
-     │  IndexedDB   │                               │  IndexedDB   │
-     │  (Dexie.js)  │                               │  (Dexie.js)  │
-     └─────┬────────┘                               └─────┬────────┘
-           │ (Sync)                                       │ (Sync)
-           ▼                                              ▼
-   💾 bq-metrics-backup.json ◄────────────────────► 💾 bq-cook-backup.json
-   (Toutes les données)         (Lecture/Écriture       (Planning, Recettes,
-                                 des stocks/recettes)    Stocks & Courses)
-```
-
-### Le mécanisme de synchronisation croisée :
-1. **Base Locale Indépendante** : `bq-cook` possède sa propre base IndexedDB rapide et accessible à 100 % hors-ligne (PWA) pour stocker son planning de la semaine, ses idées de recettes et ses fiches de stocks.
-2. **Sauvegarde Dédiée bq-cook** : Il synchronise ses données d'utilisation courante sur Google Drive dans un fichier dédié `bq-cook-backup.json`.
-3. **Passerelle bq-metrics** : Lors de sa synchronisation, `bq-cook` lit également le fichier de sauvegarde global `bq-metrics-backup.json` pour y :
-   *   **Récupérer** les stocks actuels et les recettes mis à jour depuis bq-metrics (ex: suite à un import de ticket de caisse Leclerc).
-   *   **Mettre à jour** les stocks en retour suite à tes courses ou tes repas cuisinés (incrémentation/décrémentation).
-   *   **Écrire** tes lignes d'achats directement dans l'historique de bq-metrics.
+La sync fusionne les lignes modifiées à partir de `updatedAt` / `createdAt`, conserve les autres apps dans le fichier partagé et évite de le renvoyer quand rien n’a changé.
 
 ---
 
-## 🛠️ Pile Technique (Identique à bq-metrics)
+## 🛠️ Pile Technique
 
 Pour assurer une compatibilité de code parfaite, une légèreté d'exécution et la réutilisation de tes composants d'UI favoris, `bq-cook` est basé sur la même pile moderne :
 
@@ -53,7 +32,7 @@ Pour assurer une compatibilité de code parfaite, une légèreté d'exécution e
 *   **Langage** : [TypeScript](https://www.typescriptlang.org/) (pour une robustesse et une sécurité de code totale)
 *   **Compilateur/Bundler** : [Vite](https://vitejs.dev/) (démarrage instantané et build ultra-optimisé)
 *   **Base de Données Locale** : [Dexie.js](https://dexie.org/) (IndexedDB rapide avec gestion de transactions réactives)
-*   **Styles** : [Sass (SCSS)](https://sass-lang.com/) et variables CSS customisées (pour recréer le superbe style Glassmorphism sombre de bq-metrics)
+*   **Styles** : [Sass (SCSS)](https://sass-lang.com/) et design system partagé `@bq/theme`
 *   **Icônes** : [Lucide Icons Vue](https://lucide.dev/) (pour une charte d'icônes unifiée)
 *   **PWA (Progressive Web App)** : [Vite PWA Plugin](https://vite-pwa-org.netlify.app/) (Service workers, installation mobile écran d'accueil et fonctionnement offline complet en cuisine ou en magasin)
 

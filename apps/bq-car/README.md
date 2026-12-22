@@ -43,4 +43,4 @@
 ## 🔗 Interconnexions avec l'écosystème
 
 * **Avec `bq-bank`** : Chaque plein ou facture d'entretien génère automatiquement une ligne de transaction correspondante de débit dans tes comptes.
-* **Avec `bq-metrics`** : Permet de tracer de magnifiques graphiques de ta consommation de carburant, de l'évolution du prix au litre selon les stations, et d'obtenir le coût d'usage total de tes véhicules par kilomètre parcouru (TCO).
+* **Avec `bq-graph`** : Permet d'explorer les données de consommation de carburant, l'évolution du prix au litre et le coût d'usage des véhicules.

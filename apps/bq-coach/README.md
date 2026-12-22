@@ -2,7 +2,7 @@
 
 **BQ Coach** est une Progressive Web App (PWA) moderne, légère et performante conçue pour planifier, guider, chronométrer et historiser les séances de sport quotidiennes (**Renfo** et **Cardio**).
 
-L'application fonctionne en mode **Offline-First** via une base locale Dexie (IndexedDB) et synchronise l'ensemble de ses données et historiques sur Google Drive via le fichier pivot unifié du hub (`bq-metrics-sync.json`).
+L'application fonctionne en mode **Offline-First** via une base locale Dexie (IndexedDB). Ses collections `bq-coach` sont synchronisées dans le fichier Drive commun `bq-hub-sync.json` via `@bq/db-sync`.
 
 ---
 
@@ -62,7 +62,7 @@ L'application fonctionne en mode **Offline-First** via une base locale Dexie (In
 
 ## ☁️ Synchronisation & Écosystème Hub
 
-* **Dossier masqué Google Drive (appDataFolder) :** Synchronisation automatique avec le fichier masqué `bq-hub-sync.json` situé dans l'espace applicatif privé de Google Drive via le package partagé `@bq/db-sync`.
+* **Dossier masqué Google Drive (`appDataFolder`) :** Synchronisation depuis les paramètres avec le fichier commun `bq-hub-sync.json` via le package partagé `@bq/db-sync`.
 * **Export local :** Téléchargement ponctuel JSON au format standard `bq-coach-backup-YYYY-MM-DD.json`.
 * **Données de démo :** Jeu complet de 7 séances et 7 modèles types généré à la demande en pur TypeScript via `generateDemoData()` (zéro fichier JSON statique dans les assets).
 
