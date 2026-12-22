@@ -6,7 +6,6 @@ import { Plus, Trash2, Edit2, ShieldAlert, BookOpen, Copy } from '@lucide/vue';
 import { duplicateRecord } from '@bq/theme/duplicateRecord';
 import { useToast } from '@bq/theme/useToast';
 
-const emit = defineEmits(['data-updated']);
 const toast = useToast();
 
 const decks = ref<RecordEntry[]>([]);
@@ -14,6 +13,7 @@ const cards = ref<RecordEntry[]>([]);
 const isLoading = ref(true);
 
 const selectedDeckId = ref('');
+const editingDeckId = ref<string | null>(null);
 
 // Deck form state
 const showAddDeckModal = ref(false);
@@ -32,8 +32,8 @@ const formCard = ref({
   box: 1
 });
 
-const loadData = async () => {
-  isLoading.value = true;
+const loadData = async (showLoading = true) => {
+  if (showLoading) isLoading.value = true;
   try {
     decks.value = await getDecksRecords();
     cards.value = await getCardsRecords();
@@ -44,7 +44,7 @@ const loadData = async () => {
   } catch (err) {
     console.error(err);
   } finally {
-    isLoading.value = false;
+    if (showLoading) isLoading.value = false;
   }
 };
 
@@ -78,14 +78,52 @@ const handleAddDeck = async () => {
 
     await db.records.add(newRecord);
     showAddDeckModal.value = false;
+    editingDeckId.value = null;
     formDeck.value = { nom: '', description: '' };
     selectedDeckId.value = newId;
-    emit('data-updated');
-    await loadData();
+    await loadData(false);
     toast.success('Nouveau paquet de quiz créé !');
   } catch (err) {
     console.error(err);
   }
+};
+
+const openEditDeckModal = () => {
+  const deck = decks.value.find(item => item.id === selectedDeckId.value);
+  if (!deck) return;
+  editingDeckId.value = deck.id!;
+  formDeck.value = {
+    nom: String(deck.data.nom || ''),
+    description: String(deck.data.description || '')
+  };
+  showAddDeckModal.value = true;
+};
+
+const handleSaveDeck = async () => {
+  if (!editingDeckId.value) return handleAddDeck();
+  const name = formDeck.value.nom.trim();
+  if (!name) return;
+  try {
+    await db.records.update(editingDeckId.value, {
+      'data.nom': name,
+      'data.description': formDeck.value.description.trim(),
+      updatedAt: Date.now()
+    });
+    showAddDeckModal.value = false;
+    editingDeckId.value = null;
+    formDeck.value = { nom: '', description: '' };
+    await loadData(false);
+    toast.success('Paquet modifié.');
+  } catch (err) {
+    console.error(err);
+    toast.error('Impossible de modifier ce paquet.');
+  }
+};
+
+const openAddDeckModal = () => {
+  editingDeckId.value = null;
+  formDeck.value = { nom: '', description: '' };
+  showAddDeckModal.value = true;
 };
 
 const handleDuplicateDeck = async () => {
@@ -103,8 +141,7 @@ const handleDuplicateDeck = async () => {
     });
   }
   selectedDeckId.value = newDeckId;
-  emit('data-updated');
-  await loadData();
+  await loadData(false);
   toast.success('Paquet et fiches dupliqués.');
 };
 
@@ -132,8 +169,7 @@ const handleDeleteDeck = async () => {
     });
 
     selectedDeckId.value = '';
-    emit('data-updated');
-    await loadData();
+    await loadData(false);
     toast.success('Paquet supprimé.');
   } catch (err) {
     console.error(err);
@@ -176,8 +212,7 @@ const handleAddCard = async () => {
 
     await db.records.add(newRecord);
     showAddCardModal.value = false;
-    emit('data-updated');
-    await loadData();
+    await loadData(false);
     toast.success('Flashcard ajoutée !');
   } catch (err) {
     console.error(err);
@@ -209,8 +244,7 @@ const handleUpdateCard = async () => {
 
     showEditCardModal.value = false;
     editingCard.value = null;
-    emit('data-updated');
-    await loadData();
+    await loadData(false);
   } catch (err) {
     console.error(err);
   }
@@ -223,8 +257,7 @@ const handleDeleteCard = async (id: string) => {
       deletedAt: Date.now(),
       updatedAt: Date.now()
     });
-    emit('data-updated');
-    await loadData();
+    await loadData(false);
   } catch (err) {
     console.error(err);
   }
@@ -232,8 +265,7 @@ const handleDeleteCard = async (id: string) => {
 
 const handleDuplicateCard = async (card: RecordEntry) => {
   await duplicateRecord(db, card, { dernier_examen: null, nb_essais: 0, nb_reussites: 0, box: 1 });
-  emit('data-updated');
-  await loadData();
+  await loadData(false);
   toast.success('Flashcard dupliquée.');
 };
 </script>
@@ -246,7 +278,7 @@ const handleDuplicateCard = async (card: RecordEntry) => {
         <p class="text-sub">Crée de nouveaux paquets d'apprentissage, et ajoute ou modifie tes fiches de révision à la volée.</p>
       </div>
       <div class="view-actions">
-        <button @click="showAddDeckModal = true" class="btn btn-secondary btn-sm">
+        <button @click="openAddDeckModal" class="btn btn-secondary btn-sm">
           <Plus :size="14" /> Nouveau paquet
         </button>
         <button @click="openAddCardModal" class="btn btn-primary btn-sm" :disabled="decks.length === 0">
@@ -268,15 +300,11 @@ const handleDuplicateCard = async (card: RecordEntry) => {
           </select>
         </div>
 
-        <button 
-          v-if="selectedDeckId" 
-          @click="handleDeleteDeck" 
-          class="btn btn-danger btn-sm"
-          title="Supprimer la catégorie active et toutes ses cartes"
-        >
-          <Trash2 :size="14" /> Supprimer ce paquet
-        </button>
-        <button v-if="selectedDeckId" @click="handleDuplicateDeck" class="btn btn-secondary btn-sm" title="Dupliquer le paquet et ses fiches"><Copy :size="14" /> Dupliquer le paquet</button>
+        <div v-if="selectedDeckId" class="flex-row flex-wrap gap-2">
+          <button @click="openEditDeckModal" class="action-btn edit" title="Modifier le paquet" aria-label="Modifier le paquet"><Edit2 :size="14" /></button>
+          <button @click="handleDuplicateDeck" class="action-btn duplicate" title="Dupliquer le paquet et ses fiches" aria-label="Dupliquer le paquet et ses fiches"><Copy :size="14" /></button>
+          <button @click="handleDeleteDeck" class="action-btn delete" title="Supprimer la catégorie active et toutes ses cartes" aria-label="Supprimer le paquet et ses cartes"><Trash2 :size="14" /></button>
+        </div>
       </div>
     </div>
 
@@ -331,7 +359,7 @@ const handleDuplicateCard = async (card: RecordEntry) => {
     <div v-if="showAddDeckModal" class="modal-overlay">
       <div class="modal-container">
         <div class="modal-header">
-          <h3>➕ Nouveau paquet de cartes</h3>
+          <h3>{{ editingDeckId ? 'Modifier le paquet' : 'Nouveau paquet de cartes' }}</h3>
           <button @click="showAddDeckModal = false" class="modal-close"><X :size="20" /></button>
         </div>
         <div class="modal-body">
@@ -346,9 +374,9 @@ const handleDuplicateCard = async (card: RecordEntry) => {
           </div>
         </div>
         <div class="modal-footer">
-          <button @click="showAddDeckModal = false" class="btn btn-secondary">Annuler</button>
-          <button @click="handleAddDeck" class="btn btn-primary" :disabled="!formDeck.nom.trim()">
-            Créer
+          <button @click="showAddDeckModal = false; editingDeckId = null" class="btn btn-secondary">Annuler</button>
+          <button @click="handleSaveDeck" class="btn btn-primary" :disabled="!formDeck.nom.trim()">
+            {{ editingDeckId ? 'Enregistrer' : 'Créer' }}
           </button>
         </div>
       </div>

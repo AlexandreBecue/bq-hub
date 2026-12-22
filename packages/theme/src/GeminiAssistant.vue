@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { getGeminiApiKey, getGeminiModel } from './gemini';
 import { Send, Sparkles, X, Check, Trash2 } from '@lucide/vue';
 
@@ -7,11 +7,39 @@ const props = defineProps<{ db: any; appName: string }>();
 type Message = { role: 'user' | 'assistant'; text: string };
 type Action = { type: 'create' | 'update'; collectionId: string; recordId?: string; summary: string; data: Record<string, unknown>; proposalId: string };
 
+const sessionStorageKey = `bq-gemini-session:${props.appName}`;
+const readSession = (): { messages: Message[]; actions: Action[]; prompt: string } => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(sessionStorageKey) || '{}');
+    return {
+      messages: Array.isArray(saved.messages) ? saved.messages.filter((message: any) => ['user', 'assistant'].includes(message?.role) && typeof message?.text === 'string') : [],
+      actions: Array.isArray(saved.actions) ? saved.actions.filter((action: any) => ['create', 'update'].includes(action?.type) && typeof action?.collectionId === 'string' && typeof action?.proposalId === 'string' && action?.data && typeof action.data === 'object') : [],
+      prompt: typeof saved.prompt === 'string' ? saved.prompt : ''
+    };
+  } catch {
+    return { messages: [], actions: [], prompt: '' };
+  }
+};
+const savedSession = readSession();
 const opened = ref(false);
-const prompt = ref('');
+const prompt = ref(savedSession.prompt);
 const loading = ref(false);
-const messages = ref<Message[]>([]);
-const actions = ref<Action[]>([]);
+const messages = ref<Message[]>(savedSession.messages);
+const actions = ref<Action[]>(savedSession.actions);
+
+const saveSession = () => {
+  try {
+    if (!messages.value.length && !actions.value.length && !prompt.value) {
+      localStorage.removeItem(sessionStorageKey);
+      return;
+    }
+    localStorage.setItem(sessionStorageKey, JSON.stringify({ messages: messages.value, actions: actions.value, prompt: prompt.value }));
+  } catch (error) {
+    console.warn(`Impossible de sauvegarder la conversation Gemini ${props.appName}:`, error);
+  }
+};
+watch([messages, actions, prompt], saveSession, { deep: true, flush: 'sync' });
+onBeforeUnmount(saveSession);
 
 const tokenize = (text: string) => text.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{3,}/g) || [];
 
@@ -154,6 +182,7 @@ const endConversation = () => {
   actions.value = [];
   prompt.value = '';
   opened.value = false;
+  localStorage.removeItem(sessionStorageKey);
 };
 </script>
 

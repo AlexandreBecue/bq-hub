@@ -2,6 +2,9 @@
 import { ref } from 'vue';
 import { getGeminiApiKey, getGeminiModel, listAvailableGeminiModels, setGeminiApiKey, setGeminiModel } from './gemini';
 import { KeyRound, RefreshCw, Sparkles } from '@lucide/vue';
+import GeminiAssistant from './GeminiAssistant.vue';
+
+const props = defineProps<{ db: any; appName: string }>();
 
 const apiKey = ref(getGeminiApiKey());
 const model = ref(getGeminiModel());
@@ -49,7 +52,7 @@ const loadModels = async () => {
         <p>Cette configuration est partagée par les applications bq sur cette origine et reste dans le stockage local du navigateur.</p>
       </div>
       <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || !apiKey.trim()" @click="loadModels">
-        <RefreshCw :size="14" :class="{ spinning: loading }" /> Vérifier la clé et charger les modèles
+        <RefreshCw :size="14" :class="{ spinning: loading }" /> Charger les modèles
       </button>
     </div>
     <div class="gemini-settings-grid">
@@ -67,7 +70,10 @@ const loadModels = async () => {
     </div>
     <div class="gemini-actions">
       <p v-if="message" class="text-xs" :class="isError ? 'text-danger' : 'text-success'">{{ message }}</p>
-      <button type="button" class="btn btn-primary btn-sm" @click="save">Enregistrer</button>
+      <div class="gemini-action-buttons">
+        <GeminiAssistant :db="props.db" :app-name="props.appName" />
+        <button type="button" class="btn btn-primary btn-sm" @click="save">Enregistrer</button>
+      </div>
     </div>
   </section>
 </template>
@@ -83,6 +89,8 @@ const loadModels = async () => {
 .input-with-icon input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); }
 .gemini-actions { margin-top: .75rem; }
 .gemini-actions p { margin: 0; }
+.gemini-action-buttons { display: flex; align-items: center; gap: .75rem; }
+.gemini-action-buttons :deep(.gemini-assistant-entry) { margin-top: 0; }
 .spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 700px) { .gemini-heading, .gemini-settings-grid { align-items: stretch; flex-direction: column; } .gemini-heading button { align-self: flex-start; } }
