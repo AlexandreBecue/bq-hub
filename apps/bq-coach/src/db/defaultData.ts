@@ -10,7 +10,7 @@ export interface WorkoutTemplateData {
 
 export const DEFAULT_EXERCISES: Exercise[] = [
   {
-    "id": "classic_pushup",
+    "id": "rec-972172uij",
     "name": "Pompes classiques",
     "shortName": "Pompes",
     "type": "dynamic",
@@ -21,7 +21,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Amplitude complète, gainage actif"
   },
   {
-    "id": "decline_pushup",
+    "id": "rec-5zudx2y3p",
     "name": "Pompes déclinées",
     "shortName": "Pompes",
     "type": "dynamic",
@@ -32,7 +32,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Charge plus importante sur le haut des pecs"
   },
   {
-    "id": "close_pushup",
+    "id": "rec-6io0ibyd0",
     "name": "Pompes serrées",
     "shortName": "Pompes",
     "type": "dynamic",
@@ -43,7 +43,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Coudes près du corps"
   },
   {
-    "id": "wide_pushup_hold",
+    "id": "rec-vy6u9hxl6",
     "name": "Pompe large statique",
     "shortName": "Pompe",
     "type": "static",
@@ -54,7 +54,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bras écartés, position basse"
   },
   {
-    "id": "bench_dips",
+    "id": "rec-8iyra0jx2",
     "name": "Dips",
     "shortName": "Dips",
     "type": "dynamic",
@@ -65,7 +65,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Épaules basses, descente contrôlée"
   },
   {
-    "id": "classic_squat",
+    "id": "rec-47facvgch",
     "name": "Squats classiques",
     "shortName": "Squats",
     "type": "dynamic",
@@ -76,7 +76,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Dos droit, poussée par les talons"
   },
   {
-    "id": "sumo_squat",
+    "id": "rec-ngbr3onfp",
     "name": "Squats sumo",
     "shortName": "Squats",
     "type": "dynamic",
@@ -87,7 +87,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Pieds très ouverts"
   },
   {
-    "id": "jump_squat",
+    "id": "rec-8q0aersjz",
     "name": "Squats sautés",
     "shortName": "Squats",
     "type": "dynamic",
@@ -98,7 +98,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Réception souple"
   },
   {
-    "id": "alternating_lunges",
+    "id": "rec-1nkdej4g3",
     "name": "Fentes alternées",
     "shortName": "Fentes",
     "type": "dynamic",
@@ -109,7 +109,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Buste droit"
   },
   {
-    "id": "wall_sit",
+    "id": "rec-pmfy666h2",
     "name": "Chaise",
     "shortName": "Chaise",
     "type": "static",
@@ -120,7 +120,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Cuisses parallèles au sol"
   },
   {
-    "id": "calf_raise",
+    "id": "rec-a8w91ilxm",
     "name": "Mollets",
     "shortName": "Mollets",
     "type": "dynamic",
@@ -131,7 +131,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Montée lente, descente contrôlée"
   },
   {
-    "id": "table_row",
+    "id": "rec-5d0xmj6s0",
     "name": "Rowing sous table",
     "shortName": "Rowing",
     "type": "dynamic",
@@ -142,7 +142,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Poitrine vers la table"
   },
   {
-    "id": "table_row_hold",
+    "id": "rec-jvnf3wy84",
     "name": "Rowing maintenu",
     "shortName": "Rowing",
     "type": "static",
@@ -153,7 +153,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Maintien menton proche de la table"
   },
   {
-    "id": "shrugs",
+    "id": "rec-gsu0fsrix",
     "name": "Haussements d'épaules",
     "shortName": "Shrugs",
     "type": "dynamic",
@@ -164,7 +164,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Épaules vers le haut et l'arrière"
   },
   {
-    "id": "decline_crunch",
+    "id": "rec-s3pz6qqup",
     "name": "Crunchs déclinés",
     "shortName": "Crunchs",
     "type": "dynamic",
@@ -175,7 +175,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bas du dos collé"
   },
   {
-    "id": "oblique_crunch",
+    "id": "rec-3j8kop6wf",
     "name": "Crunchs obliques",
     "shortName": "Crunchs",
     "type": "dynamic",
@@ -186,7 +186,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Alternance gauche / droite"
   },
   {
-    "id": "side_plank_leg_abduction",
+    "id": "rec-45xzv61kc",
     "name": "Abductions de hanche en planche latérale",
     "shortName": "Planche",
     "type": "dynamic",
@@ -197,7 +197,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bassin stable, jambe supérieure contrôlée"
   },
   {
-    "id": "reverse_crunch",
+    "id": "rec-8jn0o1ctc",
     "name": "Crunchs inverses",
     "shortName": "Crunchs",
     "type": "dynamic",
@@ -208,7 +208,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bassin rétroversé"
   },
   {
-    "id": "plank",
+    "id": "rec-93oenno2e",
     "name": "Planche",
     "shortName": "Planche",
     "type": "static",
@@ -219,7 +219,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Alignement tête-bassin-talons"
   },
   {
-    "id": "side_plank",
+    "id": "rec-3qqe1s533",
     "name": "Planche latérale",
     "shortName": "Planche",
     "type": "static",
@@ -230,7 +230,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bassin gainé"
   },
   {
-    "id": "bench_core_hold",
+    "id": "rec-tvwzrmnja",
     "name": "Gainage sur banc",
     "shortName": "Gainage",
     "type": "static",
@@ -241,7 +241,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Jambes dans le vide"
   },
   {
-    "id": "hip_thrust",
+    "id": "rec-lrp9i5pd1",
     "name": "Hip thrust",
     "shortName": "Hip thrust",
     "type": "dynamic",
@@ -252,7 +252,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Extension complète des hanches"
   },
   {
-    "id": "bird_dog",
+    "id": "rec-dok63hb5f",
     "name": "Bird dog",
     "shortName": "Bird dog",
     "type": "dynamic",
@@ -263,7 +263,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Contrôle et stabilité"
   },
   {
-    "id": "dead_bug",
+    "id": "rec-zgma4lgi4",
     "name": "Dead bug",
     "shortName": "Dead bug",
     "type": "dynamic",
@@ -274,7 +274,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bas du dos collé"
   },
   {
-    "id": "superman",
+    "id": "rec-t0hngajzh",
     "name": "Superman",
     "shortName": "Superman",
     "type": "dynamic",
@@ -285,7 +285,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bras et jambes décollés"
   },
   {
-    "id": "superman_hold",
+    "id": "rec-ps0e9wbci",
     "name": "Superman maintenu",
     "shortName": "Superman",
     "type": "static",
@@ -296,7 +296,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Bras et jambes décollés"
   },
   {
-    "id": "hollow_body",
+    "id": "rec-g8elb1fa0",
     "name": "Hollow body",
     "shortName": "Hollow body",
     "type": "dynamic",
@@ -307,7 +307,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Position banane, bas du dos collé"
   },
   {
-    "id": "hollow_body_hold",
+    "id": "rec-cjal09c8y",
     "name": "Hollow body",
     "shortName": "Hollow body maintenu",
     "type": "static",
@@ -318,7 +318,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Position banane, bas du dos collé"
   },
   {
-    "id": "running",
+    "id": "rec-wb70aenig",
     "name": "Course à pied",
     "shortName": "Course",
     "type": "cardio",
@@ -329,7 +329,7 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     "notes": "Entraînement en endurance fondamentale ou fractionné"
   },
   {
-    "id": "cycling",
+    "id": "rec-lwvqnude2",
     "name": "Cyclisme",
     "shortName": "Vélo",
     "type": "cardio",
@@ -349,30 +349,30 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       "sequence": "alternated",
       "sets": 4,
       "warmup": {
-        "exerciseId": "calf_raise",
+        "exerciseId": "rec-a8w91ilxm",
         "restDuration": 10,
         "workDuration": 120
       },
       "exercises": [
         {
-          "exerciseId": "decline_pushup",
+          "exerciseId": "rec-5zudx2y3p",
           "restDuration": 30,
           "workDuration": 30
         },
         {
-          "exerciseId": "sumo_squat",
+          "exerciseId": "rec-ngbr3onfp",
           "type": "dynamic",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "bench_dips",
+          "exerciseId": "rec-8iyra0jx2",
           "type": "dynamic",
           "restDuration": 30,
           "workDuration": 30
         },
         {
-          "exerciseId": "decline_crunch",
+          "exerciseId": "rec-s3pz6qqup",
           "type": "dynamic",
           "restDuration": 20,
           "workDuration": 40
@@ -380,7 +380,7 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       ],
       "finisher": [
         {
-          "exerciseId": "wide_pushup_hold",
+          "exerciseId": "rec-vy6u9hxl6",
           "sets": 3,
           "restDuration": 20,
           "workDuration": 20
@@ -389,7 +389,7 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
     },
     "cardio": {
       "title": "Récupération active",
-      "exerciseId": "running",
+      "exerciseId": "rec-wb70aenig",
       "durationMinutes": 30,
       "notes": "Facultatif : Course ou vélo très lent en endurance fondamentale (EF). Allure facile (vous devez pouvoir parler sans aucune gêne respiratoire). L'objectif est la récupération active et l'accumulation d'un temps d'effort doux."
     }
@@ -401,35 +401,35 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       "sequence": "alternated",
       "sets": 4,
       "warmup": {
-        "exerciseId": "calf_raise",
+        "exerciseId": "rec-a8w91ilxm",
         "restDuration": 10,
         "workDuration": 120
       },
       "exercises": [
         {
-          "exerciseId": "oblique_crunch",
+          "exerciseId": "rec-3j8kop6wf",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "shrugs",
+          "exerciseId": "rec-gsu0fsrix",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "side_plank_leg_abduction",
+          "exerciseId": "rec-45xzv61kc",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "reverse_crunch",
+          "exerciseId": "rec-8jn0o1ctc",
           "restDuration": 20,
           "workDuration": 40
         }
       ],
       "finisher": [
         {
-          "exerciseId": "plank",
+          "exerciseId": "rec-93oenno2e",
           "sets": 2,
           "restDuration": 20,
           "workDuration": 40
@@ -444,41 +444,41 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       "sequence": "alternated",
       "sets": 4,
       "warmup": {
-        "exerciseId": "calf_raise",
+        "exerciseId": "rec-a8w91ilxm",
         "restDuration": 10,
         "workDuration": 120
       },
       "exercises": [
         {
-          "exerciseId": "bird_dog",
+          "exerciseId": "rec-dok63hb5f",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "sumo_squat",
+          "exerciseId": "rec-ngbr3onfp",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "dead_bug",
+          "exerciseId": "rec-zgma4lgi4",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "hip_thrust",
+          "exerciseId": "rec-lrp9i5pd1",
           "restDuration": 20,
           "workDuration": 40
         }
       ],
       "finisher": [
         {
-          "exerciseId": "superman_hold",
+          "exerciseId": "rec-ps0e9wbci",
           "sets": 2,
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "hollow_body_hold",
+          "exerciseId": "rec-cjal09c8y",
           "sets": 2,
           "restDuration": 20,
           "workDuration": 20
@@ -487,7 +487,7 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
     },
     "cardio": {
       "title": "Footing/Vélo progressif",
-      "exerciseId": "running",
+      "exerciseId": "rec-wb70aenig",
       "durationMinutes": 35,
       "notes": "Facultatif : Course ou vélo en endurance fondamentale (EF). Démarrez très calmement (échauffement ultra-facile) et augmentez de façon minime le rythme sur la fin si la forme le permet."
     }
@@ -499,35 +499,35 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       "sequence": "alternated",
       "sets": 4,
       "warmup": {
-        "exerciseId": "calf_raise",
+        "exerciseId": "rec-a8w91ilxm",
         "restDuration": 10,
         "workDuration": 120
       },
       "exercises": [
         {
-          "exerciseId": "classic_squat",
+          "exerciseId": "rec-47facvgch",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "classic_pushup",
+          "exerciseId": "rec-972172uij",
           "restDuration": 30,
           "workDuration": 30
         },
         {
-          "exerciseId": "alternating_lunges",
+          "exerciseId": "rec-1nkdej4g3",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "reverse_crunch",
+          "exerciseId": "rec-8jn0o1ctc",
           "restDuration": 20,
           "workDuration": 40
         }
       ],
       "finisher": [
         {
-          "exerciseId": "wall_sit",
+          "exerciseId": "rec-pmfy666h2",
           "sets": 2,
           "restDuration": 20,
           "workDuration": 40
@@ -542,35 +542,35 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       "sequence": "alternated",
       "sets": 4,
       "warmup": {
-        "exerciseId": "calf_raise",
+        "exerciseId": "rec-a8w91ilxm",
         "restDuration": 10,
         "workDuration": 120
       },
       "exercises": [
         {
-          "exerciseId": "table_row",
+          "exerciseId": "rec-5d0xmj6s0",
           "restDuration": 30,
           "workDuration": 30
         },
         {
-          "exerciseId": "oblique_crunch",
+          "exerciseId": "rec-3j8kop6wf",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "shrugs",
+          "exerciseId": "rec-gsu0fsrix",
           "restDuration": 20,
           "workDuration": 40
         },
         {
-          "exerciseId": "decline_crunch",
+          "exerciseId": "rec-s3pz6qqup",
           "restDuration": 20,
           "workDuration": 40
         }
       ],
       "finisher": [
         {
-          "exerciseId": "table_row_hold",
+          "exerciseId": "rec-jvnf3wy84",
           "sets": 2,
           "restDuration": 30,
           "workDuration": 30
@@ -579,7 +579,7 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
     },
     "cardio": {
       "title": "Endurance fondamentale",
-      "exerciseId": "cycling",
+      "exerciseId": "rec-lwvqnude2",
       "durationMinutes": 30,
       "notes": "Facultatif : Sortie lente en endurance fondamentale (EF). L'objectif est d'évacuer le stress de la semaine et de préparer doucement le système cardio-respiratoire pour la séance longue du lendemain."
     }
@@ -588,12 +588,12 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
     "type": "cardio",
     "cardio": {
       "title": "Fractionné & Sortie Longue",
-      "exerciseId": "running",
+      "exerciseId": "rec-wb70aenig",
       "durationMinutes": 48,
       "distanceKm": 9.0,
       "detail": "30' à 5:40 + 4x500m à 4:00 + 10' à 6:00",
       "warmup": {
-        "exerciseId": "running",
+        "exerciseId": "rec-wb70aenig",
         "workDuration": 1800,
         "restDuration": 60,
         "allure": "5:40"
@@ -601,7 +601,7 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       "sets": 4,
       "exercises": [
         {
-          "exerciseId": "running",
+          "exerciseId": "rec-wb70aenig",
           "distanceM": 500,
           "workDuration": 120,
           "restDuration": 60,
@@ -610,7 +610,7 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
       ],
       "finisher": [
         {
-          "exerciseId": "running",
+          "exerciseId": "rec-wb70aenig",
           "sets": 1,
           "workDuration": 600,
           "restDuration": 0,
@@ -627,49 +627,49 @@ export const DEFAULT_WORKOUTS: Record<string, DayWorkout> = {
 
 export const DEFAULT_TEMPLATES: WorkoutTemplateData[] = [
   {
-    id: 'tmpl-pecs-bras',
+    id: 'rec-v5vvb682f',
     nom: 'Pectoraux & Triceps (Majeur pecs + rappel)',
     type: 'Hybride',
     description: 'Renforcement ciblé haut du corps avec rappel jambes et récupération active',
     workout: DEFAULT_WORKOUTS['1']
   },
   {
-    id: 'tmpl-obliques-dos',
+    id: 'rec-mu2q8kyf4',
     nom: 'Obliques & Dos (Majeur obliques + rappel)',
     type: 'Renfo',
     description: 'Focus ceinture abdominale, obliques et chaîne postérieure',
     workout: DEFAULT_WORKOUTS['2']
   },
   {
-    id: 'tmpl-lombaires-gainage',
+    id: 'rec-0dvbd795x',
     nom: 'Lombaires & Fessiers (Gainage profond)',
     type: 'Hybride',
     description: 'Travail postural, fessiers, bird dog et endurance fondamentale',
     workout: DEFAULT_WORKOUTS['3']
   },
   {
-    id: 'tmpl-jambes-complet',
+    id: 'rec-h24p7hkk1',
     nom: 'Jambes & Abdos (Majeur jambes + rappel)',
     type: 'Renfo',
     description: 'Squats, fentes, renforcement bas du corps et sangle abdominale',
     workout: DEFAULT_WORKOUTS['4']
   },
   {
-    id: 'tmpl-dos-trapezes',
+    id: 'rec-x0ssfcx6g',
     nom: 'Dos & Trapèzes (Majeur dos + rappel)',
     type: 'Hybride',
     description: 'Tirages, shrugs, renforcement du dos et course à pied 30 min',
     workout: DEFAULT_WORKOUTS['5']
   },
   {
-    id: 'tmpl-cardio-long',
+    id: 'rec-nylqq2ju2',
     nom: 'Cardio Fractionné & Sortie Longue',
     type: 'Cardio',
     description: "Échauffement 30' à 5:40 + 4x500m à 4:00 + 10' à 6:00 de retour au calme",
     workout: DEFAULT_WORKOUTS['6']
   },
   {
-    id: 'tmpl-repos-actif',
+    id: 'rec-2suvhlzxs',
     nom: 'Repos & Récupération',
     type: 'Repos',
     description: 'Journée de récupération complète ou étirements passifs',

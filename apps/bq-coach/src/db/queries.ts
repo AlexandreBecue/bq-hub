@@ -19,8 +19,17 @@ export const COACH_SPORTS_COL_ID = 'col-s8d2m4k7v';
 export const SPORT_SEANCES_COL_ID = 'col-ejieq9cvm';
 export const SPORT_EXERCICES_COL_ID = 'col-g87w9bmlw';
 export const SPORT_CARDIO_COL_ID = 'col-c686fcnxs';
-export const COACH_EXERCISES_COL_ID = 'col-coach-exercises';
-export const COACH_EQUIPMENT_COL_ID = 'col-coach-equipment';
+export const COACH_EXERCISES_COL_ID = 'col-iust0i8qd';
+export const COACH_EQUIPMENT_COL_ID = 'col-4rvrdd8yr';
+const COACH_PROGRAM_RECORD_IDS: Record<number, string> = {
+  0: 'rec-hq0vzfms5',
+  1: 'rec-eb7g32eok',
+  2: 'rec-goxoounq2',
+  3: 'rec-1fbhmu9kd',
+  4: 'rec-97r76msbf',
+  5: 'rec-z0k9c8ljq',
+  6: 'rec-j3wa61dk1'
+};
 
 export const DAYS_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
@@ -278,7 +287,7 @@ export async function initializeCollections() {
   if (equipmentCount === 0) {
     const equipment = [...new Set(DEFAULT_EXERCISES.flatMap(exercise => exercise.equipment))];
     const now = Date.now();
-    await db.records.bulkAdd(equipment.map((nom, index) => ({ id: `equipment-${generateId()}-${index}`, collectionId: COACH_EQUIPMENT_COL_ID, data: { nom }, createdAt: now + index, updatedAt: now + index })));
+    await db.records.bulkAdd(equipment.map((nom, index) => ({ id: `rec-${generateId()}`, collectionId: COACH_EQUIPMENT_COL_ID, data: { nom }, createdAt: now + index, updatedAt: now + index })));
   }
   await loadExerciseCatalogue();
 
@@ -408,7 +417,7 @@ export async function saveWorkoutTemplate(template: {
   description?: string;
   workout: DayWorkout;
 }): Promise<RecordEntry> {
-  const recordId = template.id || `tmpl-${generateId()}`;
+  const recordId = template.id || `rec-${generateId()}`;
   const existing = await db.records.get(recordId);
   const record: RecordEntry = {
     id: recordId,
@@ -457,7 +466,7 @@ export async function seedDefaultWeeklyProgramme() {
     else if (workoutData.type === 'hybrid') typeLabel = 'Hybride';
 
     const record: RecordEntry = {
-      id: `coach-day-${dayId}`,
+      id: COACH_PROGRAM_RECORD_IDS[dayId] || `rec-${generateId()}`,
       collectionId: COACH_PROGRAMME_COL_ID,
       data: {
         jour_id: dayId,
@@ -515,7 +524,7 @@ export async function saveDayWorkout(dayId: number, workout: DayWorkout) {
   else if (workout.type === 'hybrid') typeLabel = 'Hybride';
 
   const dayName = DAYS_NAMES[dayId];
-  const recordId = `coach-day-${dayId}`;
+  const recordId = COACH_PROGRAM_RECORD_IDS[dayId] || `rec-${generateId()}`;
 
   const record: RecordEntry = {
     id: recordId,
@@ -743,7 +752,7 @@ export function estimateCardioDistance(cardio?: CardioWorkout | null): number {
 
   // Estimation standard basée sur la durée et le sport
   const minutes = cardio.durationMinutes || 30;
-  if (cardio.exerciseId === 'cycling') {
+  if (cardio.exerciseId === 'rec-lwvqnude2') {
     return Number((minutes * (22 / 60)).toFixed(1)); // ~22 km/h
   } else {
     return Number((minutes * (10 / 60)).toFixed(1)); // ~10 km/h
