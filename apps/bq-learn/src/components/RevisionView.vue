@@ -96,10 +96,13 @@ const handleVerdict = async (q: number) => {
   const currentRepetitions = Number(currentCard.value.data.repetitions) || 0;
   const currentInterval = Number(currentCard.value.data.interval) || 0;
   const currentEaseFactor = Number(currentCard.value.data.ease_factor) || 2.5;
+  const currentBox = Math.min(5, Math.max(1, Math.floor(Number(currentCard.value.data.box) || 1)));
+  const nextBox = q === 5 ? Math.min(5, currentBox + 1) : q === 3 ? currentBox : 1;
+  const reviewedAt = Date.now();
 
   const { repetitions: nextRepetitions, interval: nextInterval, easeFactor: nextEaseFactor } = calculateSM2(q, currentRepetitions, currentInterval, currentEaseFactor);
 
-  if (q >= 3) {
+  if (q === 5) {
     successCount.value++;
   }
 
@@ -108,15 +111,17 @@ const handleVerdict = async (q: number) => {
   try {
     // 1. Update in Dexie
     await db.records.update(cardId, {
+      'data.box': nextBox,
       'data.interval': nextInterval,
       'data.repetitions': nextRepetitions,
       'data.ease_factor': nextEaseFactor,
 
-      'data.dernier_examen': Date.now(),
+      'data.dernier_examen': reviewedAt,
       'data.nb_essais': currentTries + 1,
-      'data.nb_reussites': q >= 3 ? currentSuccesses + 1 : currentSuccesses,
-      updatedAt: Date.now()
+      'data.nb_reussites': q === 5 ? currentSuccesses + 1 : currentSuccesses,
+      updatedAt: reviewedAt
     });
+    currentCard.value.data.box = nextBox;
 
     // 2. Load next card with transition delay
     isFlipped.value = false;
@@ -201,7 +206,7 @@ const quitSession = () => {
             <div class="card-text-content">
               {{ currentCard.data.reponse }}
             </div>
-            <p class="tap-to-flip text-xs text-muted italic mt-4 block text-center">Tapote pour revoir la question...</p>
+            <p class="tap-to-flip text-xs text-muted italic mt-4 block text-center">Clique pour revoir la question...</p>
           </div>
         </div>
       </div>
@@ -210,15 +215,15 @@ const quitSession = () => {
       <div class="verdict-actions-container mt-4 flex-col gap-2 w-100" v-if="isFlipped">
         <h4 class="text-center text-sm font-bold text-muted mb-2">Évalue ta réponse :</h4>
         <div class="verdict-three-buttons flex-row justify-between w-100 gap-3">
-          <button @click.stop="handleVerdict(1)" class="btn btn-verdict verdict-incorrect flex-row align-center justify-center flex-1" title="Incorrect (À revoir)">
+          <button @click.stop="handleVerdict(1)" class="btn btn-verdict verdict-incorrect flex-row align-center justify-center flex-1" title="Incorrect (à revoir)">
             <X :size="16" />
             <span>Incorrect</span>
           </button>
-          <button @click.stop="handleVerdict(3)" class="btn btn-verdict verdict-partial flex-row align-center justify-center flex-1" title="Partiellement correct (Difficile)">
+          <button @click.stop="handleVerdict(3)" class="btn btn-verdict verdict-partial flex-row align-center justify-center flex-1" title="Partiellement correct (difficile)">
             <AlertCircle :size="16" />
             <span>Partiel</span>
           </button>
-          <button @click.stop="handleVerdict(5)" class="btn btn-verdict verdict-correct flex-row align-center justify-center flex-1" title="Correct (Maîtrisé)">
+          <button @click.stop="handleVerdict(5)" class="btn btn-verdict verdict-correct flex-row align-center justify-center flex-1" title="Correct (maîtrisé)">
             <Check :size="16" />
             <span>Correct</span>
           </button>
@@ -234,7 +239,7 @@ const quitSession = () => {
     <!-- SCREEN 3: Trophy Victory Session Complete -->
     <div v-else-if="isSessionFinished" class="session-complete-screen text-center card glass max-width-600">
       <Award class="mx-auto mb-2 text-warning icon-award-bounce" :size="54" />
-      <h3 class="font-black text-xl text-warning">Session Terminée !</h3>
+      <h3 class="justify-center font-black text-xl text-warning">Session terminée !</h3>
       <p class="text-sub text-sm mt-1">Excellent travail d'ancrage mémoriel.</p>
 
       <div class="session-stats-card card glass mt-4">
