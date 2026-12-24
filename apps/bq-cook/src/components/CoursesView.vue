@@ -232,8 +232,8 @@ const handleSaveImportedTicket = async () => {
           payload: JSON.stringify({
             date: ticketDate.value || new Date().toISOString().split('T')[0],
             montant: parseFloat(totalEstime.toFixed(2)),
-            partenaire: 'Supermarché (Courses)',
-            commentaire: `Achat panier de courses (${parsedLines.value.length} articles)`,
+            partenaire: 'Leclerc',
+            commentaire: '',
             budget: 'Courses'
           }),
           status: 'pending'
