@@ -6,11 +6,12 @@ import {
   getFinancesRecords, 
   calculateAccountBalances 
 } from '../db/queries';
-import { ShieldAlert, CreditCard, PiggyBank, TrendingUp } from '@lucide/vue';
+import { ShieldAlert, CreditCard, PiggyBank, TrendingUp, Calendar } from '@lucide/vue';
 
 const comptes = ref<RecordEntry[]>([]);
 const finances = ref<RecordEntry[]>([]);
 const isLoading = ref(true);
+const selectedDate = ref(new Date().toISOString().split('T')[0]);
 
 const loadData = async () => {
   isLoading.value = true;
@@ -30,7 +31,17 @@ onMounted(() => {
 
 // Calculate real balances for all accounts
 const realBalances = computed(() => {
-  return calculateAccountBalances(comptes.value, finances.value);
+  const financesThroughDate = finances.value.filter(finance => {
+    const operationDate = String(finance.data.date || '').slice(0, 10);
+    return operationDate !== '' && operationDate <= selectedDate.value;
+  });
+  return calculateAccountBalances(comptes.value, financesThroughDate);
+});
+
+const selectedDateLabel = computed(() => {
+  if (!selectedDate.value) return '';
+  const [year, month, day] = selectedDate.value.split('-');
+  return `${day}/${month}/${year}`;
 });
 
 // Filter and sort active accounts (Classique -> Épargne -> Investissement, then alphabetically by name)
@@ -104,7 +115,7 @@ const patrimoineParType = computed(() => {
     <div class="view-header">
       <div>
         <h2>Soldes</h2>
-        <p class="text-sub">Consulte les soldes réels de tes différents comptes bancaires calculés en temps réel d'après ton historique.</p>
+        <p class="text-sub">Consulte le solde de chaque compte à la date choisie, calculé à partir de l’historique des opérations.</p>
       </div>
     </div>
 
@@ -119,9 +130,14 @@ const patrimoineParType = computed(() => {
     </div>
 
     <div v-else class="comptes-dashboard-layout">
+      <div class="card glass balance-date-card mb-4">
+        <label for="balance-date" class="font-bold text-sm flex-row gap-2"><Calendar :size="16" /> Calculer les soldes au</label>
+        <input id="balance-date" v-model="selectedDate" type="date" class="input balance-date-input" />
+      </div>
+
       <!-- Total Patrimoine Card -->
       <div class="card glass total-patrimoine-card mb-4 text-center">
-        <span class="lbl font-bold text-xs text-muted block uppercase mb-1">Patrimoine financier global</span>
+        <span class="lbl font-bold text-xs text-muted block uppercase mb-1">Patrimoine financier au {{ selectedDateLabel }}</span>
         <div class="patrimoine-val font-black text-2xl" :class="totalPatrimoine >= 0 ? 'text-success' : 'text-danger'">
           {{ totalPatrimoine.toLocaleString('fr', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} €
         </div>
@@ -159,7 +175,7 @@ const patrimoineParType = computed(() => {
           </div>
 
           <div class="compte-body mt-4">
-            <span class="lbl text-xs text-muted font-bold uppercase block">Solde en temps réel</span>
+            <span class="lbl text-xs text-muted font-bold uppercase block">Solde au {{ selectedDateLabel }}</span>
             <span class="compte-solde font-black text-xl block mt-1" :class="(realBalances[acc.data.nom] || 0) >= 0 ? 'text-success' : 'text-danger'">
               {{ (realBalances[acc.data.nom] || 0).toLocaleString('fr', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} €
             </span>
@@ -177,6 +193,21 @@ const patrimoineParType = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.balance-date-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+
+  label { display: inline-flex; align-items: center; }
+  @media (max-width: 520px) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+.balance-date-input { max-width: 220px; }
+
 .comptes-dashboard-layout {
   max-width: 1200px;
   margin: 0 auto;

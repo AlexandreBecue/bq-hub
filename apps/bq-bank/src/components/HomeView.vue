@@ -129,8 +129,10 @@ const autoFillInternalBudget = () => {
   }
 };
 
-// Auto-adjust categories when type changes
-watch(() => formOp.value.type, (newType) => {
+// Set a default category only when the user changes the flow type.
+// Loading an existing operation or template must preserve its saved category.
+const handleTypeChange = () => {
+  const newType = formOp.value.type;
   if (newType === 'Entrée') {
     formOp.value.categorie = 'Revenu';
     formOp.value.budget = '';
@@ -143,7 +145,7 @@ watch(() => formOp.value.type, (newType) => {
     formOp.value.categorie = 'Virement';
     autoFillInternalBudget();
   }
-});
+};
 
 // Auto-fill budget when target account changes in Interne mode
 watch(() => formOp.value.partenaire, () => {
@@ -336,7 +338,6 @@ const handleApplyTemplate = () => {
     partenaire: t.data.partenaire || '',
     commentaire: t.data.commentaire || ''
   };
-  selectedTemplateId.value = ''; // Reset
 };
 
 const handleDeleteTemplate = async (templateId: string) => {
@@ -348,7 +349,8 @@ const handleDeleteTemplate = async (templateId: string) => {
       deletedAt: Date.now(),
       updatedAt: Date.now()
     });
-    loadData();
+    selectedTemplateId.value = '';
+    await loadData();
   } catch (err) {
     console.error(err);
   }
@@ -376,17 +378,12 @@ const handleOpenEditTemplate = () => {
   isNewTemplateAutomated.value = template.isAutomated;
   newTemplateRecurrence.value = template.recurrence || 'monthly';
   newTemplateRecurrenceDay.value = template.recurrenceDay || 5;
-  formOp.value = {
-    ...formOp.value,
-    type: template.data.type || 'Sortie',
-    montant: String(template.data.montant || ''),
-    compte: template.data.compte || '',
-    categorie: template.data.categorie || 'Dépense',
-    budget: template.data.budget || '',
-    partenaire: template.data.partenaire || '',
-    commentaire: template.data.commentaire || ''
-  };
   showSaveTemplateModal.value = true;
+};
+
+const closeTemplateModal = () => {
+  showSaveTemplateModal.value = false;
+  editingTemplateId.value = null;
 };
 
 const handleCreateTemplate = async () => {
@@ -462,7 +459,7 @@ const startEditing = (record: RecordEntry) => {
 const duplicateRecord = (record: RecordEntry) => {
   editingRecordId.value = null; // Ensure creation mode
   formOp.value = {
-    date: new Date().toISOString().split('T')[0], // Today
+    date: record.data.date || new Date().toISOString().split('T')[0],
     type: record.data.type || 'Sortie',
     montant: String(record.data.montant || ''),
     compte: record.data.compte || '',
@@ -653,41 +650,58 @@ const handleDeleteFinance = async (id: string) => {
           </h3>
 
           <!-- Templates Selection Dropdown (Only show if templates exist and not in edit mode!) -->
-          <div class="form-group templates-section" v-if="templates.length > 0 && !editingRecordId">
-            <label class="text-xs font-bold text-sub mb-1">Appliquer un modèle pré-enregistré</label>
+          <div class="form-group templates-section" v-if="!editingRecordId">
+            <label class="text-xs font-bold text-sub mb-1">Modèles de saisie</label>
             <div class="templates-row">
-              <select v-model="selectedTemplateId" @change="handleApplyTemplate" class="select">
-                <option value="">-- Choisir un modèle --</option>
+              <select v-model="selectedTemplateId" @change="handleApplyTemplate" class="select" :disabled="templates.length === 0">
+                <option value="">{{ templates.length ? '-- Choisir un modèle --' : 'Aucun modèle enregistré' }}</option>
                 <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }} {{ t.isAutomated ? '(auto)' : '' }}</option>
               </select>
+              <button v-if="selectedTemplateId" @click="handleOpenEditTemplate" class="btn edit-template-btn" title="Modifier ce modèle"><Edit2 :size="14" /></button>
               <button v-if="selectedTemplateId" @click="handleDeleteTemplate(selectedTemplateId)" class="btn delete-template-btn" title="Supprimer ce modèle">
                 <Trash2 :size="14" />
               </button>
-              <button v-if="selectedTemplateId" @click="handleOpenEditTemplate" class="btn edit-template-btn" title="Modifier ce modèle"><Edit2 :size="14" /></button>
+              <button v-if="Number(formOp.montant) > 0" @click="handleOpenSaveTemplate" class="btn create-template-btn" title="Créer un modèle"><Plus :size="16" /></button>
             </div>
           </div>
           
           <div class="form-group">
-            <label>Date de l'opération</label>
+            <label>Date de l'opération *</label>
             <input v-model="formOp.date" type="date" class="input" />
           </div>
 
           <div class="form-grid">
             <div class="form-group">
-              <label>Type de Flux</label>
-              <select v-model="formOp.type" class="select select-type">
+              <label>Type de flux *</label>
+              <select v-model="formOp.type" @change="handleTypeChange" class="select select-type">
                 <option v-for="t in typesList" :key="t" :value="t">{{ t }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Montant (€) *</label>
+              <label>Montant *</label>
               <input v-model="formOp.montant" type="number" step="0.01" min="0" placeholder="Ex: 14.50" class="input montant-input font-bold" />
             </div>
           </div>
 
           <div class="form-grid">
             <div class="form-group">
-              <label>{{ formOp.type === 'Interne' ? 'Compte Source *' : 'Compte Bancaire *' }}</label>
+              <label>Catégorie *</label>
+              <select v-model="formOp.categorie" class="select">
+                <option v-for="cat in categoriesList" :key="cat" :value="cat">{{ cat }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Enveloppe budgétaire</label>
+              <select v-model="formOp.budget" class="select">
+                <option value="">Aucun budget</option>
+                <option v-for="b in budgets" :key="b.id" :value="b.data.nom">{{ b.data.nom }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Source *</label>
               <select v-model="formOp.compte" class="select">
                 <option v-if="comptes.length === 0" value="">Aucun compte actif</option>
                 <option v-for="c in comptes.filter(comp => comp.data.is_active !== false)" :key="c.id" :value="c.data.nom">
@@ -696,25 +710,7 @@ const handleDeleteFinance = async (id: string) => {
               </select>
             </div>
             <div class="form-group">
-              <label>Catégorie</label>
-              <select v-model="formOp.categorie" class="select">
-                <option v-for="cat in categoriesList" :key="cat" :value="cat">{{ cat }}</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Enveloppe Budgétaire (Optionnelle pour tous les flux : dépenses, virements épargne/investissement, remboursements) -->
-          <div class="form-group">
-            <label>Enveloppe Budgétaire (Optionnelle)</label>
-            <select v-model="formOp.budget" class="select">
-              <option value="">Aucun budget</option>
-              <option v-for="b in budgets" :key="b.id" :value="b.data.nom">{{ b.data.nom }}</option>
-            </select>
-          </div>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label>{{ formOp.type === 'Interne' ? 'Compte Destinataire *' : 'Partenaire' }}</label>
+              <label>Destinataire *</label>
               <select v-if="formOp.type === 'Interne'" v-model="formOp.partenaire" class="select">
                 <option value="">Sélectionner un compte destinataire...</option>
                 <option 
@@ -733,10 +729,11 @@ const handleDeleteFinance = async (id: string) => {
               </select>
               <input v-else v-model="formOp.partenaire" type="text" placeholder="Ex: Auchan, EDF, Employeur" class="input" />
             </div>
-            <div class="form-group">
-              <label>Commentaire</label>
-              <input v-model="formOp.commentaire" type="text" placeholder="Ex: Courses de la semaine" class="input" />
-            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Commentaire</label>
+            <input v-model="formOp.commentaire" type="text" placeholder="Ex: Courses de la semaine" class="input" />
           </div>
 
           <div class="form-actions">
@@ -745,12 +742,9 @@ const handleDeleteFinance = async (id: string) => {
               <span>{{ editingRecordId ? 'Enregistrer les modifications' : 'Enregistrer l\'opération' }}</span>
             </button>
             
-            <div class="form-actions-row" v-if="editingRecordId || (!editingRecordId && Number(formOp.montant) > 0)">
+            <div class="form-actions-row" v-if="editingRecordId">
               <button v-if="editingRecordId" @click="cancelEditing" class="btn btn-secondary flex-1">
                 Annuler la modification
-              </button>
-              <button v-if="!editingRecordId && Number(formOp.montant) > 0" @click="handleOpenSaveTemplate" class="btn btn-secondary flex-row justify-center align-center flex-1 save-template-btn">
-                <Bookmark :size="14" /> <span>Créer un modèle</span>
               </button>
             </div>
           </div>
@@ -827,11 +821,11 @@ const handleDeleteFinance = async (id: string) => {
   </div>
 
   <!-- Modal: Sauvegarder comme Modèle de Saisie -->
-  <div v-if="showSaveTemplateModal" class="modal-overlay" @click.self="showSaveTemplateModal = false">
+  <div v-if="showSaveTemplateModal" class="modal-overlay" @click.self="closeTemplateModal">
     <div class="modal-container card glass fade-in modal-save-template">
       <div class="modal-header">
         <h3 class="font-bold text-md modal-title flex-row align-center gap-1"><Save :size="16" /> {{ editingTemplateId ? 'Modifier le modèle' : 'Enregistrer comme modèle' }}</h3>
-        <button @click="showSaveTemplateModal = false" class="modal-close"><X :size="20" /></button>
+        <button @click="closeTemplateModal" class="modal-close"><X :size="20" /></button>
       </div>
       <div class="modal-body">
         <p class="text-sub text-xs modal-explanation">Enregistre cette saisie pour la recharger en un clic plus tard, ou configure un rappel de planification mensuel/annuel automatique.</p>
@@ -863,7 +857,7 @@ const handleDeleteFinance = async (id: string) => {
         </div>
       </div>
       <div class="modal-footer">
-        <button @click="showSaveTemplateModal = false" class="btn btn-secondary btn-sm">Annuler</button>
+        <button @click="closeTemplateModal" class="btn btn-secondary btn-sm">Annuler</button>
         <button @click="handleCreateTemplate" class="btn btn-primary btn-sm flex-row">
           <Check :size="14" /> {{ editingTemplateId ? 'Enregistrer les modifications' : 'Enregistrer le modèle' }}
         </button>
@@ -1148,6 +1142,40 @@ const handleDeleteFinance = async (id: string) => {
   
   &:hover {
     background-color: rgba(239, 68, 68, 0.15);
+  }
+}
+
+.edit-template-btn {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  background-color: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  color: var(--color-primary);
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  }
+}
+
+.create-template-btn {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  background-color: color-mix(in srgb, var(--color-success) 8%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 18%, transparent);
+  color: var(--color-success);
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--color-success) 15%, transparent);
   }
 }
 
