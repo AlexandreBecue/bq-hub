@@ -169,8 +169,8 @@ export async function seedDatabaseIfEmpty() {
     primaryFieldKey: 'title',
     fields: [
       { id: 'bg-title', name: 'Titre', key: 'title', type: 'text', required: true },
-      { id: 'bg-min-players', name: 'Joueurs Min', key: 'min_players', type: 'number', required: true },
-      { id: 'bg-max-players', name: 'Joueurs Max', key: 'max_players', type: 'number', required: true },
+      { id: 'bg-min-players', name: 'Joueurs min', key: 'min_players', type: 'number', required: true },
+      { id: 'bg-max-players', name: 'Joueurs max', key: 'max_players', type: 'number', required: true },
       { id: 'bg-playtime', name: 'Durée moyenne (min)', key: 'playtime', type: 'number', required: false },
       { id: 'bg-difficulty', name: 'Difficulté', key: 'difficulty', type: 'select', required: false, options: ['Facile', 'Moyen', 'Expert'] },
       { id: 'bg-tags', name: 'Mécaniques / Tags', key: 'tags', type: 'tags', required: false }

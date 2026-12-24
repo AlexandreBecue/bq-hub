@@ -41,8 +41,8 @@ export async function initializeCollections() {
       fields: [
         { id: 'f-gnom', name: 'Nom', key: 'nom', type: 'text' as FieldType, required: true },
         { id: 'f-gtype', name: 'Type de jeu', key: 'type_jeu', type: 'select' as FieldType, required: true, options: ["Jeux de société", "Jeux vidéo"] },
-        { id: 'f-gminp', name: 'Joueurs Min', key: 'min_players', type: 'number' as FieldType, required: false },
-        { id: 'f-gmaxp', name: 'Joueurs Max', key: 'max_players', type: 'number' as FieldType, required: false },
+        { id: 'f-gminp', name: 'Joueurs min', key: 'min_players', type: 'number' as FieldType, required: false },
+        { id: 'f-gmaxp', name: 'Joueurs max', key: 'max_players', type: 'number' as FieldType, required: false },
         { id: 'f-gplay', name: 'Durée (min)', key: 'playtime', type: 'number' as FieldType, required: false },
         { id: 'f-gprog', name: 'Progression', key: 'progression', type: 'select' as FieldType, required: false, options: ["Jamais joué", "En cours", "Terminé", "100%"] },
         { id: 'f-gplat', name: 'Plateforme', key: 'plateforme', type: 'select' as FieldType, required: false, options: ["PS5", "PS4", "PS3", "Steam", "Nintendo Switch", "Epic Games", "Xbox", "Autre"] },
@@ -63,8 +63,15 @@ export async function initializeCollections() {
         { id: 'f-pdate', name: 'Date', key: 'date', type: 'date' as FieldType, required: true },
         { id: 'f-pgame', name: 'Jeu', key: 'jeu', type: 'relation' as FieldType, required: true, relatedCollectionId: LUDOTHEQUE_COL_ID },
         { id: 'f-pplay', name: 'Participants', key: 'participants', type: 'tags' as FieldType, required: true },
-        { id: 'f-plimit', name: 'Score Limite', key: 'score_limite', type: 'number' as FieldType, required: false },
+        { id: 'f-plimit', name: 'Score limite', key: 'score_limite', type: 'number' as FieldType, required: false },
         { id: 'f-pwinner', name: 'Vainqueur', key: 'vainqueur', type: 'text' as FieldType, required: true },
+        { id: 'f-pwinners', name: 'Vainqueurs', key: 'vainqueurs', type: 'text' as FieldType, required: false },
+        { id: 'f-pscoretype', name: 'Mode de score', key: 'type_score', type: 'select' as FieldType, required: false, options: ['points', 'chrono'] },
+        { id: 'f-ptime', name: 'Chrono final', key: 'chrono_final', type: 'text' as FieldType, required: false },
+        { id: 'f-prounds', name: 'Avec manches', key: 'avec_manches', type: 'boolean' as FieldType, required: false },
+        { id: 'f-ptype', name: 'Type de participant', key: 'type_participant', type: 'select' as FieldType, required: false, options: ['individuel', 'équipe', 'coop'] },
+        { id: 'f-pteams', name: 'Équipes', key: 'equipes', type: 'text' as FieldType, required: false },
+        { id: 'f-plimitoutcome', name: 'Résultat limite', key: 'issue_limite', type: 'select' as FieldType, required: false, options: ['gagnant', 'perdant'] },
         { id: 'f-pscores', name: 'Scores Finaux', key: 'scores_finaux', type: 'text' as FieldType, required: true }, // JSON format
         { id: 'f-phist', name: 'Historique Manches', key: 'manches_historique', type: 'text' as FieldType, required: true } // JSON format
       ]
@@ -74,6 +81,25 @@ export async function initializeCollections() {
   if (newCols.length > 0) {
     await db.collections.bulkAdd(newCols);
     console.log(`${newCols.length} collections initialisées.`);
+  }
+
+  // Keep the existing party collection schema in sync for installations created before these fields existed.
+  const partiesCollection = await db.collections.get(PARTIES_COL_ID);
+  if (partiesCollection) {
+    const additionalFields = [
+      { id: 'f-pwinners', name: 'Vainqueurs', key: 'vainqueurs', type: 'text' as FieldType, required: false },
+      { id: 'f-pscoretype', name: 'Mode de score', key: 'type_score', type: 'select' as FieldType, required: false, options: ['points', 'chrono'] },
+      { id: 'f-ptime', name: 'Chrono final', key: 'chrono_final', type: 'text' as FieldType, required: false },
+      { id: 'f-prounds', name: 'Avec manches', key: 'avec_manches', type: 'boolean' as FieldType, required: false },
+      { id: 'f-ptype', name: 'Type de participant', key: 'type_participant', type: 'select' as FieldType, required: false, options: ['individuel', 'équipe', 'coop'] },
+      { id: 'f-pteams', name: 'Équipes', key: 'equipes', type: 'text' as FieldType, required: false },
+      { id: 'f-plimitoutcome', name: 'Résultat limite', key: 'issue_limite', type: 'select' as FieldType, required: false, options: ['gagnant', 'perdant'] }
+    ];
+    const existingKeys = new Set(partiesCollection.fields.map(field => field.key));
+    const missingFields = additionalFields.filter(field => !existingKeys.has(field.key));
+    if (missingFields.length > 0) {
+      await db.collections.update(PARTIES_COL_ID, { fields: [...partiesCollection.fields, ...missingFields] });
+    }
   }
 
   // 3. Auto-migration

@@ -305,7 +305,7 @@ const handleDuplicateGame = async (game: RecordEntry) => {
           </div>
 
           <div class="form-group">
-            <label>Type de Jeu *</label>
+            <label>Type de jeu *</label>
             <select v-model="formGame.type_jeu" class="select">
               <option v-for="t in typesList" :key="t" :value="t">{{ t }}</option>
             </select>
@@ -315,16 +315,16 @@ const handleDuplicateGame = async (game: RecordEntry) => {
           <div class="boardgame-fields" v-if="formGame.type_jeu === 'Jeux de société'">
             <div class="form-grid">
               <div class="form-group">
-                <label>Joueurs Min</label>
+                <label>Joueurs min</label>
                 <input v-model="formGame.min_players" type="number" class="input" />
               </div>
               <div class="form-group">
-                <label>Joueurs Max</label>
+                <label>Joueurs max</label>
                 <input v-model="formGame.max_players" type="number" class="input" />
               </div>
             </div>
             <div class="form-group">
-              <label>Durée Moyenne (minutes)</label>
+              <label>Durée moyenne (minutes)</label>
               <input v-model="formGame.playtime" type="number" placeholder="Ex: 45" class="input" />
             </div>
           </div>
@@ -380,7 +380,7 @@ const handleDuplicateGame = async (game: RecordEntry) => {
           </div>
 
           <div class="form-group">
-            <label>Type de Jeu *</label>
+            <label>Type de jeu *</label>
             <select v-model="formGame.type_jeu" class="select">
               <option v-for="t in typesList" :key="t" :value="t">{{ t }}</option>
             </select>
@@ -390,16 +390,16 @@ const handleDuplicateGame = async (game: RecordEntry) => {
           <div class="boardgame-fields" v-if="formGame.type_jeu === 'Jeux de société'">
             <div class="form-grid">
               <div class="form-group">
-                <label>Joueurs Min</label>
+                <label>Joueurs min</label>
                 <input v-model="formGame.min_players" type="number" class="input" />
               </div>
               <div class="form-group">
-                <label>Joueurs Max</label>
+                <label>Joueurs max</label>
                 <input v-model="formGame.max_players" type="number" class="input" />
               </div>
             </div>
             <div class="form-group">
-              <label>Durée Moyenne (minutes)</label>
+              <label>Durée moyenne (minutes)</label>
               <input v-model="formGame.playtime" type="number" placeholder="Ex: 45" class="input" />
             </div>
           </div>

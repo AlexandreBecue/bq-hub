@@ -134,7 +134,7 @@ const handleDuplicateParty = async (party: RecordEntry) => {
 
             <div class="header-actions flex-row gap-2">
               <span class="badge badge-success flex-row text-xs font-bold">
-                <Award :size="12" /> Vainqueur : {{ p.data.vainqueur }}
+                <Award :size="12" /> {{ p.data.vainqueur || 'Personne' }}
               </span>
               
               <button @click="openEditParty(p)" class="action-btn edit" title="Modifier la partie">
@@ -151,8 +151,23 @@ const handleDuplicateParty = async (party: RecordEntry) => {
             </div>
           </div>
 
+          <div class="party-participants mt-3 flex-row gap-2 flex-wrap">
+            <span class="text-xs text-muted font-bold uppercase">Joueurs :</span>
+            <span v-for="player in (p.data.participants || [])" :key="player" class="badge badge-neutral">{{ player }}</span>
+          </div>
+          <div v-if="parseJson(p.data.equipes, []).length" class="party-teams mt-2 flex-row gap-2 flex-wrap">
+            <span class="text-xs text-muted font-bold uppercase">Équipes :</span>
+            <span v-for="team in parseJson(p.data.equipes, [])" :key="team.name" class="badge badge-neutral">
+              <span v-if="team.players?.length">{{ team.players.join(', ') }}</span>
+            </span>
+          </div>
+
           <!-- Quick recap of final scores always visible -->
-          <div class="party-final-scores-bar mt-3 flex-row gap-2 flex-wrap" v-if="!unfoldedSessions[p.id!]">
+          <div v-if="p.data.type_score === 'chrono'" class="party-final-scores-bar mt-3 flex-row gap-2 flex-wrap">
+            <span class="text-xs text-muted font-bold mr-1 uppercase">Chrono final :</span>
+            <span class="badge badge-neutral"><strong>{{ p.data.chrono_final || 'Non renseigné' }}</strong></span>
+          </div>
+          <div class="party-final-scores-bar mt-3 flex-row gap-2 flex-wrap" v-if="p.data.type_score !== 'chrono' && !unfoldedSessions[p.id!]">
             <span class="text-xs text-muted font-bold mr-1 uppercase">Scores finaux :</span>
             <span 
               v-for="(score, player) in parseJson(p.data.scores_finaux)" 
@@ -165,7 +180,7 @@ const handleDuplicateParty = async (party: RecordEntry) => {
           </div>
 
           <!-- Unfolded ledger of rounds (MANCHES DETAILS) -->
-          <div class="unfolded-ledger-drawer mt-4 border-top pt-3" v-if="unfoldedSessions[p.id!]">
+          <div class="unfolded-ledger-drawer mt-4 border-top pt-3" v-if="unfoldedSessions[p.id!] && p.data.type_score !== 'chrono' && parseJson(p.data.manches_historique, []).length">
             <h5 class="font-bold text-xs uppercase text-sub mb-3 flex-row justify-between">
               <span>Détail manches par manches</span>
             </h5>
@@ -173,7 +188,7 @@ const handleDuplicateParty = async (party: RecordEntry) => {
             <div class="manches-ledger-table text-sm">
               <div class="table-header-row flex-row font-bold text-muted uppercase text-xs mb-2">
                 <span class="th-num">Manche</span>
-                <span v-for="plyr in p.data.participants" :key="plyr" class="th-score" :class="{ 'text-primary-winner': plyr === p.data.vainqueur }">{{ plyr }}</span>
+                <span v-for="plyr in (p.data.entites_score || p.data.participants)" :key="plyr" class="th-score" :class="{ 'text-primary-winner': plyr === p.data.vainqueur }">{{ plyr }}</span>
               </div>
 
               <div 
@@ -182,7 +197,7 @@ const handleDuplicateParty = async (party: RecordEntry) => {
                 class="table-data-row flex-row mb-2 pb-2"
               >
                 <span class="td-num font-bold">#{{ m.manche }}</span>
-                <span v-for="plyr in p.data.participants" :key="plyr" class="td-score" :class="{ 'font-bold': plyr === p.data.vainqueur }">
+                <span v-for="plyr in (p.data.entites_score || p.data.participants)" :key="plyr" class="td-score" :class="{ 'font-bold': plyr === p.data.vainqueur }">
                   {{ m.scores[plyr] }} pts
                 </span>
               </div>
@@ -190,7 +205,7 @@ const handleDuplicateParty = async (party: RecordEntry) => {
               <!-- Final Total row in table -->
               <div class="table-data-row flex-row mb-2 pb-2 border-top pt-2 font-bold bg-row-total">
                 <span class="td-num uppercase font-black text-xs text-muted">TOTAL :</span>
-                <span v-for="plyr in p.data.participants" :key="plyr" class="td-score font-black" :class="{ 'text-primary-winner text-lg font-black': plyr === p.data.vainqueur }">
+                <span v-for="plyr in (p.data.entites_score || p.data.participants)" :key="plyr" class="td-score font-black" :class="{ 'text-primary-winner text-lg font-black': plyr === p.data.vainqueur }">
                   {{ parseJson(p.data.scores_finaux)[plyr] }} pts
                 </span>
               </div>
