@@ -124,9 +124,7 @@ export async function deleteCoachExercise(id: string): Promise<void> {
   await loadExerciseCatalogue();
 }
 
-/**
- * Ensures all required collections exist and initializes default schedule & templates if empty.
- */
+/** Ensures that all required collections exist without creating records. */
 export async function initializeCollections() {
   const collectionsToEnsure: CollectionSchema[] = [
     {
@@ -272,52 +270,7 @@ export async function initializeCollections() {
     }
   }
 
-  const exercisesCount = await db.records.where('collectionId').equals(COACH_EXERCISES_COL_ID).count();
-  if (exercisesCount === 0) {
-    const now = Date.now();
-    await db.records.bulkAdd(DEFAULT_EXERCISES.map(exercise => ({
-      id: exercise.id,
-      collectionId: COACH_EXERCISES_COL_ID,
-      data: { name: exercise.name, shortName: exercise.shortName, type: exercise.type, category: exercise.category, primaryMuscle: exercise.primaryMuscle, secondaryMuscles: exercise.secondaryMuscles, equipment: exercise.equipment, notes: exercise.notes },
-      createdAt: now,
-      updatedAt: now
-    })));
-  }
-  const equipmentCount = await db.records.where('collectionId').equals(COACH_EQUIPMENT_COL_ID).count();
-  if (equipmentCount === 0) {
-    const equipment = [...new Set(DEFAULT_EXERCISES.flatMap(exercise => exercise.equipment))];
-    const now = Date.now();
-    await db.records.bulkAdd(equipment.map((nom, index) => ({ id: `rec-${generateId()}`, collectionId: COACH_EQUIPMENT_COL_ID, data: { nom }, createdAt: now + index, updatedAt: now + index })));
-  }
   await loadExerciseCatalogue();
-
-  // Seed default sports if collection is empty
-  const sportsCount = await db.records.where('collectionId').equals(COACH_SPORTS_COL_ID).count();
-  if (sportsCount === 0) {
-    await db.records.bulkAdd([
-      {
-        id: `rec-${generateId()}`,
-        collectionId: COACH_SPORTS_COL_ID,
-        data: { nom: 'Course à pied', icone: 'running', unite_distance: 'km', actif: true },
-        createdAt: Date.now(),
-        updatedAt: Date.now()
-      },
-      {
-        id: `rec-${generateId()}`,
-        collectionId: COACH_SPORTS_COL_ID,
-        data: { nom: 'Cyclisme', icone: 'cycling', unite_distance: 'km', actif: true },
-        createdAt: Date.now() + 1,
-        updatedAt: Date.now() + 1
-      },
-      {
-        id: `rec-${generateId()}`,
-        collectionId: COACH_SPORTS_COL_ID,
-        data: { nom: 'Natation', icone: 'swimming', unite_distance: 'm', actif: true },
-        createdAt: Date.now() + 2,
-        updatedAt: Date.now() + 2
-      }
-    ]);
-  }
 }
 
 /**
@@ -854,6 +807,30 @@ export async function getRecentWorkouts(): Promise<Array<{
  */
 export async function generateDemoData() {
   await initializeCollections();
+  const now = Date.now();
+  await db.records.bulkPut(DEFAULT_EXERCISES.map(exercise => ({
+    id: exercise.id,
+    collectionId: COACH_EXERCISES_COL_ID,
+    data: { name: exercise.name, shortName: exercise.shortName, type: exercise.type, category: exercise.category, primaryMuscle: exercise.primaryMuscle, secondaryMuscles: exercise.secondaryMuscles, equipment: exercise.equipment, notes: exercise.notes },
+    createdAt: now,
+    updatedAt: now
+  })));
+
+  const equipment = [...new Set(DEFAULT_EXERCISES.flatMap(exercise => exercise.equipment))];
+  await db.records.bulkPut(equipment.map((nom, index) => ({
+    id: `demo-equipment-${index}`,
+    collectionId: COACH_EQUIPMENT_COL_ID,
+    data: { nom },
+    createdAt: now + index,
+    updatedAt: now + index
+  })));
+
+  await db.records.bulkPut([
+    { id: 'demo-sport-running', collectionId: COACH_SPORTS_COL_ID, data: { nom: 'Course à pied', icone: 'running', unite_distance: 'km', actif: true }, createdAt: now, updatedAt: now },
+    { id: 'demo-sport-cycling', collectionId: COACH_SPORTS_COL_ID, data: { nom: 'Cyclisme', icone: 'cycling', unite_distance: 'km', actif: true }, createdAt: now + 1, updatedAt: now + 1 },
+    { id: 'demo-sport-swimming', collectionId: COACH_SPORTS_COL_ID, data: { nom: 'Natation', icone: 'swimming', unite_distance: 'm', actif: true }, createdAt: now + 2, updatedAt: now + 2 }
+  ]);
   await seedDefaultTemplates();
   await seedDefaultWeeklyProgramme();
+  await loadExerciseCatalogue();
 }

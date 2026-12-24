@@ -532,9 +532,18 @@ export async function syncCollectionFieldsFromRecords(
   }
 
   if (newFields.length > 0) {
-    collection.fields = [...collection.fields, ...newFields];
-    collection.updatedAt = Date.now();
-    await db.collections.put(collection);
+    const updatedAt = Date.now();
+    const nextFields = [...collection.fields, ...newFields];
+    // The collection can come from Vue reactive state; IndexedDB cannot clone its Proxy.
+    // Persist a plain JSON copy, then update the reactive source after the write succeeds.
+    const persistedCollection = JSON.parse(JSON.stringify({
+      ...collection,
+      fields: nextFields,
+      updatedAt
+    })) as CollectionSchema;
+    await db.collections.put(persistedCollection);
+    collection.fields = persistedCollection.fields;
+    collection.updatedAt = updatedAt;
     console.log(`Auto-discovered and registered ${newFields.length} new fields for collection "${collection.name}":`, newFields.map(f => f.key));
     return true;
   }

@@ -437,7 +437,7 @@ onMounted(async () => {
           <div class="rest-icon-wrapper mb-3">
             <Moon :size="32" class="text-muted" />
           </div>
-          <h3 class="font-bold text-lg mb-1">Jour de repos</h3>
+          <h3 class="justify-center font-bold text-lg mb-1">Jour de repos</h3>
           <p class="text-sub text-sm m-0">Récupération et régénération musculaire.</p>
         </div>
         <div v-else-if="draftWorkout.type === 'cardio'" class="cardio-planning-card card glass p-4">
@@ -470,7 +470,7 @@ onMounted(async () => {
                 <span class="text-lg font-bold text-muted">{{ idx + 1 }}.</span>
                 <span class="font-bold">{{ exercisesMap[exo.exerciseId]?.name || 'Exercice inconnu' }}</span>
               </div>
-              <span class="badge badge-primary">{{ draftWorkout.strength?.sets }}x {{ exo.workDuration }}s <template v-if="exo.restDuration">| ⏱ {{ exo.restDuration }}s</template></span>
+              <span class="badge badge-primary">{{ draftWorkout.strength?.sets }}x {{ exo.workDuration }}s <template v-if="exo.restDuration"><br> ⏱ {{ exo.restDuration }}s</template></span>
             </div>
           </div>
           <p v-else class="text-center text-muted py-4">Aucun exercice prévu pour cette séance.</p>

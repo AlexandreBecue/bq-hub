@@ -5,9 +5,8 @@ import { syncEngine } from '../db/google-drive';
 import { generateDemoData, initializeCollections, getCardioSports, addCardioSport, deleteCardioSport, getCoachEquipment, addCoachEquipment, deleteCoachEquipment, renameCoachEquipment, loadExerciseCatalogue, saveCoachExercise, deleteCoachExercise } from '../db/queries';
 import type { Exercise } from '../types';
 import BaseSettings from '@bq/theme/BaseSettings.vue';
-import { Activity, Plus, Trash2, Copy, Dumbbell, Pencil, X, Check, Edit2 } from '@lucide/vue';
+import { Activity, Plus, Trash2, Dumbbell, Pencil, X, Check, Edit2 } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
-import { duplicateRecord } from '@bq/theme/duplicateRecord';
 
 const emit = defineEmits(['data-updated']);
 const toast = useToast();
@@ -99,13 +98,6 @@ const handleDeleteSport = async (id: string, name: string) => {
     console.error('Erreur suppression sport:', err);
     toast.error("Erreur lors de la suppression du sport.");
   }
-};
-
-const handleDuplicateSport = async (sport: RecordEntry) => {
-  await duplicateRecord(db, sport, { nom: `${sport.data.nom} (copie)` });
-  await loadSports();
-  toast.success('Sport dupliqué.');
-  emit('data-updated');
 };
 
 const openEditSport = (sport: RecordEntry) => {
@@ -227,7 +219,10 @@ const handleDeleteExercise = async (exercise: Exercise) => {
         <div class="exercise-catalog-list">
           <div v-for="exercise in exercises" :key="exercise.id" class="exercise-catalog-row">
             <div><strong>{{ exercise.name }}</strong><span class="text-muted text-xs">{{ exercise.primaryMuscle || exercise.category }}<template v-if="exercise.equipment.length"> · {{ exercise.equipment.join(', ') }}</template></span></div>
-            <div class="flex-row gap-1"><button class="action-btn edit" title="Modifier" @click="openEditExercise(exercise)"><Pencil :size="14" /></button><button class="action-btn delete" title="Supprimer" @click="handleDeleteExercise(exercise)"><Trash2 :size="14" /></button></div>
+            <div class="flex-row gap-1">
+              <button class="action-btn edit" title="Modifier" @click="openEditExercise(exercise)"><Pencil :size="14" /></button>
+              <button class="action-btn delete" title="Supprimer" @click="handleDeleteExercise(exercise)"><Trash2 :size="14" /></button>
+            </div>
           </div>
         </div>
       </div>
@@ -256,8 +251,8 @@ const handleDeleteExercise = async (exercise: Exercise) => {
             <option value="km">km</option>
             <option value="m">m</option>
           </select>
-          <button 
-            @click="handleAddSport" 
+          <button
+            @click="handleAddSport"
             class="btn btn-primary add-sport-btn"
             title="Ajouter ce sport"
             :disabled="!newSportName.trim()"
@@ -279,24 +274,27 @@ const handleDeleteExercise = async (exercise: Exercise) => {
           >
             <div class="flex-row align-center gap-2">
               <template v-if="editingSportId === s.id"><input v-model="sportEditName" class="input sport-edit-input" /><select v-model="sportEditUnit" class="select sport-unit-select"><option value="km">km</option><option value="m">m</option></select><button class="action-btn edit" title="Enregistrer" @click="handleSaveSport"><Check :size="14" /></button><button class="action-btn" title="Annuler" @click="editingSportId = null"><X :size="14" /></button></template>
-              <template v-else><span class="font-bold text-sm">{{ s.data.nom }}</span>
-              <span class="badge badge-neutral text-xs">{{ s.data.unite_distance || 'km' }}</span>
-              <button @click="openEditSport(s)" class="action-btn edit" title="Modifier ce sport"><Edit2 :size="14" /></button></template>
+              <template v-else>
+                <span class="font-bold text-sm">{{ s.data.nom }}</span>
+                <span class="badge badge-neutral text-xs">{{ s.data.unite_distance || 'km' }}</span>
+              </template>
             </div>
-            <button 
-              @click="handleDuplicateSport(s)"
-              class="action-btn duplicate"
-              title="Dupliquer ce sport"
-            >
-              <Copy :size="14" />
-            </button>
-            <button
-              @click="handleDeleteSport(s.id!, s.data.nom)" 
-              class="action-btn delete" 
-              title="Supprimer ce sport"
-            >
-              <Trash2 :size="14" />
-            </button>
+            <div class="flex-row gap-1">
+              <button v-if="editingSportId !== s.id"
+                @click="openEditSport(s)"
+                class="action-btn edit"
+                title="Modifier ce sport"
+              >
+                <Edit2 :size="14" />
+              </button>
+              <button v-if="editingSportId !== s.id"
+                @click="handleDeleteSport(s.id!, s.data.nom)"
+                class="action-btn delete"
+                title="Supprimer ce sport"
+              >
+                <Trash2 :size="14" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
