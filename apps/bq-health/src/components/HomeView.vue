@@ -155,7 +155,7 @@ const openTakeMedicationModal = (t: RecordEntry) => {
 };
 
 // Open Catch-up / Rattrapage Modal
-const openRattrapageModal = () => {
+const openRattrapageModal = (t?: RecordEntry) => {
   isRattrapageMode.value = true;
   priseComment.value = 'Rattrapage oubli de prise';
   priseQuantity.value = 1;
@@ -163,7 +163,10 @@ const openRattrapageModal = () => {
   const now = new Date();
   priseTime.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   
-  if (activeTreatments.value.length > 0) {
+  if (t) {
+    activeMedForPrise.value = t;
+    selectedMedIdForRattrapage.value = t.id!;
+  } else if (activeTreatments.value.length > 0) {
     activeMedForPrise.value = activeTreatments.value[0];
     selectedMedIdForRattrapage.value = activeTreatments.value[0].id!;
   } else if (allAvailableMeds.value.length > 0) {
@@ -362,13 +365,6 @@ const vaccineAlerts = computed(() => {
               <h3 class="font-bold flex-row"><Heart :size="18" class="text-primary" /> Mon pilulier du jour</h3>
               <span class="text-xs text-muted">({{ activeTreatments.length }} en cours)</span>
             </div>
-            <button 
-              @click="openRattrapageModal" 
-              class="btn btn-secondary btn-xs flex-row align-center gap-1"
-              title="Rattraper une prise oubliée (hier ou jour passé)"
-            >
-              <History :size="13" /> Rattraper un oubli
-            </button>
           </div>
           
           <div v-if="isLoading" class="text-center py-3">
@@ -378,6 +374,14 @@ const vaccineAlerts = computed(() => {
           <div v-else-if="activeTreatments.length === 0" class="text-center py-4 text-muted text-sm">
             <p>Aucun traitement ou médication actif.</p>
             <p class="text-xs mt-1">Ajoute tes ordonnances et médicaments dans l'onglet <strong>Pilulier</strong>.</p>
+            <button 
+              v-if="allAvailableMeds.length > 0"
+              @click="openRattrapageModal()" 
+              class="btn btn-secondary btn-xs flex-row align-center gap-1 mx-auto mt-3"
+              title="Rattraper une prise oubliée"
+            >
+              <History :size="13" /> Rattraper un oubli
+            </button>
           </div>
 
           <div v-else class="treatments-pillbox-list flex-col gap-3">
@@ -415,7 +419,15 @@ const vaccineAlerts = computed(() => {
               </div>
 
               <!-- Action button: Toggle or Counter depending on posology per day -->
-              <div class="pill-intake-control flex-row align-center gap-2">
+              <div class="pill-intake-control flex-row align-center gap-2 flex-wrap">
+                <button 
+                  @click="openRattrapageModal(t)" 
+                  class="btn btn-secondary btn-sm flex-row align-center gap-1"
+                  title="Rattraper une prise oubliée (hier ou jour passé)"
+                >
+                  <History :size="14" /> Rattraper un oubli
+                </button>
+
                 <!-- If posologie > 1 / day: Show counter and + button -->
                 <div v-if="(medicationTelemetry[t.id!]?.targetPerDay || 1) > 1" class="flex-row align-center gap-2">
                   <div class="intake-counter-box text-center p-1 rounded card glass">

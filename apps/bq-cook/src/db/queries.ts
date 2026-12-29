@@ -165,6 +165,7 @@ export async function consumeMealWithLeftovers(params: {
 
   // 1. If stock was not yet decremented (e.g. was 'Prévu'), decrement stocks for the full prepared portions
   if (!mealRecord.data?.stock_decremente) {
+    const quantitesConsommees = mealRecord.data?.quantites_consommees || {};
     for (const ingId of rawIngredients) {
       if (!ingId || typeof ingId !== 'string') continue;
       try {
@@ -172,7 +173,9 @@ export async function consumeMealWithLeftovers(params: {
         if (stockItem && !stockItem.deletedAt && stockItem.data) {
           const currentQty = Number(stockItem.data.quantite) || 0;
           const portionStd = Number(stockItem.data.quantite_standard_portion) || 1;
-          const decrement = initialConvives * portionStd;
+          const decrement = quantitesConsommees[ingId] !== undefined
+            ? Number(quantitesConsommees[ingId])
+            : initialConvives * portionStd;
           stockItem.data.quantite = Math.max(0, Math.round((currentQty - decrement) * 100) / 100);
           stockItem.updatedAt = Date.now();
           await db.records.put(stockItem);
@@ -268,13 +271,16 @@ export async function runStockAutomations(record: RecordEntry, isNew: boolean) {
       if (isConsumedOrPrepared && !alreadyDecremented) {
         const ingredients = record.data.ingredients_consommes || [];
         const convives = Number(record.data.convives) || 1;
+        const quantitesConsommees = record.data.quantites_consommees || {};
 
         for (const ingId of ingredients) {
           const stockItem = await db.records.get(ingId);
           if (stockItem && !stockItem.deletedAt) {
             const currentQty = Number(stockItem.data.quantite) || 0;
             const portionStd = Number(stockItem.data.quantite_standard_portion) || 1;
-            const decrement = convives * portionStd;
+            const decrement = quantitesConsommees[ingId] !== undefined
+              ? Number(quantitesConsommees[ingId])
+              : convives * portionStd;
 
             stockItem.data.quantite = Math.max(0, Math.round((currentQty - decrement) * 100) / 100);
             stockItem.updatedAt = Date.now();

@@ -333,8 +333,8 @@ const handleDuplicateCard = async (card: RecordEntry) => {
         <div v-else class="cards-timeline-list">
           <div v-for="c in activeDeckCards" :key="c.id" class="card glass hoverable card-item-ledger flex-row justify-between gap-4">
             <div class="card-text-side">
-              <p class="q-text font-black text-sm">Q : {{ c.data.question }}</p>
-              <p class="a-text text-xs text-sub mt-1">R : {{ c.data.reponse }}</p>
+              <p class="q-text font-black text-sm">Recto : {{ c.data.question }}</p>
+              <p class="a-text text-xs text-sub mt-1">Verso : {{ c.data.reponse }}</p>
             </div>
 
             <div class="card-meta-side flex-row gap-3">
@@ -391,12 +391,12 @@ const handleDuplicateCard = async (card: RecordEntry) => {
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label>Question / Recto de la carte *</label>
+            <label>Recto de la carte *</label>
             <textarea v-model="formCard.question" rows="3" placeholder="Ex: Quelle est la formule de l'eau ?" class="textarea font-bold"></textarea>
           </div>
 
           <div class="form-group">
-            <label>Réponse / Verso de la carte *</label>
+            <label>Verso de la carte *</label>
             <textarea v-model="formCard.reponse" rows="3" placeholder="Ex: H2O" class="textarea text-sub"></textarea>
           </div>
 
@@ -429,12 +429,12 @@ const handleDuplicateCard = async (card: RecordEntry) => {
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label>Question / Recto de la carte *</label>
+            <label>Recto de la carte *</label>
             <textarea v-model="formCard.question" rows="3" placeholder="Ex: Quelle est la formule de l'eau ?" class="textarea font-bold"></textarea>
           </div>
 
           <div class="form-group">
-            <label>Réponse / Verso de la carte *</label>
+            <label>Verso de la carte *</label>
             <textarea v-model="formCard.reponse" rows="3" placeholder="Ex: H2O" class="textarea text-sub"></textarea>
           </div>
 

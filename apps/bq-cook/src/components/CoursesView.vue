@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { db, generateId, type RecordEntry } from '../db';
 import { ACHATS_COL_ID, SUGGESTIONS_COL_ID, getStockRecords, getPurchaseRecords, getPlanningRecords, runStockAutomations, formatToFrenchDate } from '../db/queries';
 import { findGenericProduct, cleanRayon, getCategoryFromRayon } from '../db/ticket-parser';
-import { ShoppingBag, FileText, Check, X, Sparkles, ShoppingCart, Receipt, ArrowRight } from '@lucide/vue';
+import { ShoppingBag, FileText, Check, X, Sparkles, ShoppingCart, Receipt, ArrowRight, Plus, Trash2 } from '@lucide/vue';
 import { useToast } from '@bq/theme/useToast';
 
 const toast = useToast();
@@ -20,6 +20,88 @@ const lastSessionPurchases = computed(() => {
 // Shopping List states
 const autoShoppingList = ref<RecordEntry[]>([]);
 const checkedItems = ref<Record<string, boolean>>({});
+
+// Manual Shopping Items (Habitual & Non-habitual)
+interface ManualShoppingItem {
+  id: string;
+  nom: string;
+  type: 'habituel' | 'non-habituel';
+  stockId?: string;
+  note?: string;
+}
+
+const manualShoppingList = ref<ManualShoppingItem[]>([]);
+const showAddArticleModal = ref(false);
+const addArticleTab = ref<'habituel' | 'non-habituel'>('habituel');
+const selectedHabitualStockId = ref('');
+const habitualItemNote = ref('');
+const nonHabitualItemName = ref('');
+const nonHabitualItemNote = ref('');
+
+const loadManualList = () => {
+  try {
+    const raw = localStorage.getItem('bq-cook-manual-courses');
+    manualShoppingList.value = raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    manualShoppingList.value = [];
+  }
+};
+
+const saveManualList = () => {
+  localStorage.setItem('bq-cook-manual-courses', JSON.stringify(manualShoppingList.value));
+};
+
+const handleAddHabitualItem = () => {
+  const stock = stocks.value.find(s => s.id === selectedHabitualStockId.value);
+  if (!stock) return;
+
+  manualShoppingList.value.push({
+    id: `man-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    nom: stock.data.nom,
+    type: 'habituel',
+    stockId: stock.id,
+    note: habitualItemNote.value.trim() || undefined
+  });
+  saveManualList();
+  selectedHabitualStockId.value = '';
+  habitualItemNote.value = '';
+  showAddArticleModal.value = false;
+  toast.success(`"${stock.data.nom}" ajouté à la liste de courses.`);
+};
+
+const handleAddNonHabitualItem = () => {
+  const name = nonHabitualItemName.value.trim();
+  if (!name) return;
+
+  manualShoppingList.value.push({
+    id: `man-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    nom: name,
+    type: 'non-habituel',
+    note: nonHabitualItemNote.value.trim() || undefined
+  });
+  saveManualList();
+  nonHabitualItemName.value = '';
+  nonHabitualItemNote.value = '';
+  showAddArticleModal.value = false;
+  toast.success(`"${name}" ajouté à la liste de courses.`);
+};
+
+const removeManualItem = (id: string) => {
+  manualShoppingList.value = manualShoppingList.value.filter(i => i.id !== id);
+  delete checkedItems.value[id];
+  saveManualList();
+};
+
+const hasCheckedItems = computed(() => {
+  return Object.values(checkedItems.value).some(Boolean);
+});
+
+const clearCheckedItems = () => {
+  manualShoppingList.value = manualShoppingList.value.filter(i => !checkedItems.value[i.id]);
+  saveManualList();
+  checkedItems.value = {};
+  toast.info('Articles cochés nettoyés.');
+};
 
 // Ticket Import states
 const showTicketModal = ref(false);
@@ -55,6 +137,7 @@ const loadData = async () => {
 
 onMounted(() => {
   loadData();
+  loadManualList();
 });
 
 const openTicketModal = () => {
@@ -273,31 +356,70 @@ const handleSaveImportedTicket = async () => {
     <div class="courses-grid">
       <!-- Left column: Shopping list -->
       <div class="card glass text-left list-card">
-        <h3><ShoppingCart :size="18" /> Liste de courses automatique</h3>
-        <p class="section-desc">Produits dont les stocks sont épuisés ou inférieurs à ton seuil d'alerte.</p>
+        <div class="flex-row justify-between align-center flex-wrap gap-2">
+          <h3><ShoppingCart :size="18" /> Liste de courses</h3>
+          <div class="flex-row gap-2">
+            <button @click="showAddArticleModal = true" class="btn btn-secondary btn-xs flex-row align-center gap-1">
+              <Plus :size="13" /> Ajouter un produit
+            </button>
+            <button v-if="hasCheckedItems" @click="clearCheckedItems" class="btn btn-neutral btn-xs flex-row align-center gap-1" title="Nettoyer les articles cochés">
+              <Trash2 :size="12" /> Nettoyer cochés
+            </button>
+          </div>
+        </div>
+        <p class="section-desc">Produits automatiques (stocks bas ou repas prévus) et articles ajoutés manuellement.</p>
         
         <div class="shopping-list">
-          <div v-if="autoShoppingList.length === 0" class="empty-list">
+          <div v-if="autoShoppingList.length === 0 && manualShoppingList.length === 0" class="empty-list">
             <Check class="empty-icon-green" />
             <p>Tout est en stock ! Aucun achat nécessaire pour le moment.</p>
           </div>
           
-          <div 
-            v-else 
-            v-for="item in autoShoppingList" 
-            :key="item.id" 
-            class="shopping-item-row"
-            :class="{ 'item-checked': checkedItems[item.id!] }"
-          >
-            <label class="checkbox-container">
-              <input type="checkbox" v-model="checkedItems[item.id!]" />
-              <span class="checkmark"></span>
-              <span class="label-text">
-                <span class="item-name">{{ item.data.nom }}</span>
-                <span class="item-details">(Reste: {{ item.data.quantite || 0 }}, Seuil: {{ item.data.seuil_d_alerte }})</span>
-              </span>
-            </label>
-          </div>
+          <template v-else>
+            <!-- Automatic alert items -->
+            <div 
+              v-for="item in autoShoppingList" 
+              :key="item.id" 
+              class="shopping-item-row"
+              :class="{ 'item-checked': checkedItems[item.id!] }"
+            >
+              <label class="checkbox-container flex-1">
+                <input type="checkbox" v-model="checkedItems[item.id!]" />
+                <span class="checkmark"></span>
+                <span class="label-text">
+                  <span class="item-name font-bold">{{ item.data.nom }}</span>
+                  <span class="badge badge-warning text-xs ml-2">Stock bas</span>
+                  <span class="item-details text-sub text-xs ml-1">(Reste: {{ item.data.quantite || 0 }} {{ item.data.unite || '' }}, Seuil: {{ item.data.seuil_d_alerte }})</span>
+                </span>
+              </label>
+            </div>
+
+            <!-- Manual added items -->
+            <div 
+              v-for="item in manualShoppingList" 
+              :key="item.id" 
+              class="shopping-item-row flex-row justify-between align-center"
+              :class="{ 'item-checked': checkedItems[item.id] }"
+            >
+              <label class="checkbox-container flex-1">
+                <input type="checkbox" v-model="checkedItems[item.id]" />
+                <span class="checkmark"></span>
+                <span class="label-text">
+                  <span class="item-name font-bold">{{ item.nom }}</span>
+                  <span 
+                    class="badge text-xs ml-2" 
+                    :class="item.type === 'habituel' ? 'badge-primary' : 'badge-secondary'"
+                  >
+                    {{ item.type === 'habituel' ? 'Habituel' : 'Autre' }}
+                  </span>
+                  <span v-if="item.note" class="item-details text-sub text-xs ml-1">({{ item.note }})</span>
+                </span>
+              </label>
+              <button @click="removeManualItem(item.id)" class="action-btn delete" title="Retirer de la liste">
+                <Trash2 :size="13" />
+              </button>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -408,6 +530,83 @@ const handleSaveImportedTicket = async () => {
               </button>
               <button v-else @click="handleSaveImportedTicket" class="btn btn-primary" :disabled="isSaving">
                 <Check class="btn-icon" /> {{ isSaving ? 'Enregistrement...' : 'Valider les courses' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- Modal : Ajouter un article aux courses (Habituel ou Non-habituel) -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showAddArticleModal" class="modal-overlay" @click.self="showAddArticleModal = false">
+          <div class="modal-card card glass fade-in">
+            <div class="modal-header">
+              <h2>Ajouter à la liste de courses</h2>
+              <button @click="showAddArticleModal = false" class="btn-close-modal"><X /></button>
+            </div>
+            <div class="modal-body text-left">
+              <!-- Tabs / Choix du type de produit -->
+              <div class="filter-pills-row flex-row gap-2 mb-3">
+                <button 
+                  type="button"
+                  class="btn btn-sm" 
+                  :class="addArticleTab === 'habituel' ? 'btn-primary' : 'btn-secondary'" 
+                  @click="addArticleTab = 'habituel'"
+                >
+                  Produit habituel (stock)
+                </button>
+                <button 
+                  type="button"
+                  class="btn btn-sm" 
+                  :class="addArticleTab === 'non-habituel' ? 'btn-primary' : 'btn-secondary'" 
+                  @click="addArticleTab = 'non-habituel'"
+                >
+                  Autre produit (saisie libre)
+                </button>
+              </div>
+
+              <!-- Onglet 1 : Produit habituel -->
+              <div v-if="addArticleTab === 'habituel'" class="form-group">
+                <label>Sélectionner un produit habituel *</label>
+                <select v-model="selectedHabitualStockId" class="form-control font-bold mb-3">
+                  <option value="">Sélectionne un produit en stock...</option>
+                  <option v-for="s in stocks" :key="s.id" :value="s.id">
+                    {{ s.data.nom }} (en stock : {{ s.data.quantite || 0 }} {{ s.data.unite || '' }})
+                  </option>
+                </select>
+
+                <label>Quantité ou note (optionnel)</label>
+                <input v-model="habitualItemNote" type="text" class="form-control" placeholder="Ex: 2 paquets, 1 kg..." />
+              </div>
+
+              <!-- Onglet 2 : Produit non-habituel -->
+              <div v-else class="form-group">
+                <label>Nom du produit non-habituel *</label>
+                <input v-model="nonHabitualItemName" type="text" class="form-control font-bold mb-3" placeholder="Ex: Piles, papier cuisson, sopalin..." />
+
+                <label>Quantité ou note (optionnel)</label>
+                <input v-model="nonHabitualItemNote" type="text" class="form-control" placeholder="Ex: 1 rouleau, 500g..." />
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button @click="showAddArticleModal = false" class="btn btn-secondary">Annuler</button>
+              <button 
+                v-if="addArticleTab === 'habituel'" 
+                @click="handleAddHabitualItem" 
+                class="btn btn-primary"
+                :disabled="!selectedHabitualStockId"
+              >
+                Ajouter aux courses
+              </button>
+              <button 
+                v-else 
+                @click="handleAddNonHabitualItem" 
+                class="btn btn-primary"
+                :disabled="!nonHabitualItemName.trim()"
+              >
+                Ajouter aux courses
               </button>
             </div>
           </div>

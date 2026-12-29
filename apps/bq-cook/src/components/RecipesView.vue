@@ -19,6 +19,7 @@ const formName = ref('');
 const formPrepTime = ref<number | undefined>(15);
 const formCookTime = ref<number | undefined>(20);
 const formIngredients = ref<string[]>([]);
+const formIngredientQuantities = ref<Record<string, number>>({});
 const ingredientSearch = ref('');
 const consumeIngredientSearch = ref('');
 
@@ -27,6 +28,7 @@ const showConsumeRecipeModal = ref(false);
 const recipeToConsume = ref<RecordEntry | null>(null);
 const consumeTitre = ref('');
 const consumeIngredients = ref<string[]>([]);
+const consumeIngredientQuantities = ref<Record<string, number>>({});
 const consumeDate = ref(new Date().toISOString().split('T')[0]);
 const consumeMoment = ref<'Midi' | 'Soir' | 'Autre'>('Midi');
 const consumeStatut = ref<'Consommé' | 'Préparé' | 'Prévu'>('Consommé');
@@ -66,6 +68,7 @@ const openAddModal = () => {
   formPrepTime.value = 15;
   formCookTime.value = 20;
   formIngredients.value = [];
+  formIngredientQuantities.value = {};
   showAddModal.value = true;
 };
 
@@ -75,7 +78,28 @@ const openEditModal = (rec: RecordEntry) => {
   formPrepTime.value = rec.data.temps_de_preparation ?? 15;
   formCookTime.value = rec.data.temps_de_cuisson ?? 20;
   formIngredients.value = [...(rec.data.ingredients || [])];
+  formIngredientQuantities.value = { ...(rec.data.ingredients_quantites || {}) };
+
+  // Ensure all ingredients have a quantity
+  formIngredients.value.forEach(id => {
+    if (formIngredientQuantities.value[id] === undefined) {
+      const stock = stockItems.value.find(s => s.id === id);
+      formIngredientQuantities.value[id] = Number(stock?.data.quantite_standard_portion) || 1;
+    }
+  });
+
   showAddModal.value = true;
+};
+
+const onIngredientCheckChanged = (id: string) => {
+  if (formIngredients.value.includes(id)) {
+    if (formIngredientQuantities.value[id] === undefined) {
+      const stock = stockItems.value.find(s => s.id === id);
+      formIngredientQuantities.value[id] = Number(stock?.data.quantite_standard_portion) || 1;
+    }
+  } else {
+    delete formIngredientQuantities.value[id];
+  }
 };
 
 const handleSaveRecipe = async () => {
@@ -88,6 +112,7 @@ const handleSaveRecipe = async () => {
     const data = {
       nom: formName.value.trim(),
       ingredients: [...formIngredients.value],
+      ingredients_quantites: { ...formIngredientQuantities.value },
       temps_de_preparation: Number(formPrepTime.value) || 0,
       temps_de_cuisson: Number(formCookTime.value) || 0
     };
@@ -133,6 +158,22 @@ const handleDuplicateRecipe = async (recipe: RecordEntry) => {
   toast.success('Recette dupliquée.');
 };
 
+const recalculateConsumeQuantities = () => {
+  const rQuantities = recipeToConsume.value?.data.ingredients_quantites || {};
+  const conv = Math.max(1, Number(consumeConvives.value) || 1);
+  const qObj: Record<string, number> = {};
+  consumeIngredients.value.forEach(id => {
+    const perPart = Number(rQuantities[id]) || 1;
+    qObj[id] = Math.round(perPart * conv * 100) / 100;
+  });
+  consumeIngredientQuantities.value = qObj;
+};
+
+const updateConsumeConvives = (delta: number) => {
+  consumeConvives.value = Math.max(1, Number(consumeConvives.value || 0) + delta);
+  recalculateConsumeQuantities();
+};
+
 const openConsumeRecipeModal = (rec: RecordEntry) => {
   recipeToConsume.value = rec;
   consumeTitre.value = rec.data.nom || '';
@@ -143,6 +184,7 @@ const openConsumeRecipeModal = (rec: RecordEntry) => {
   consumeConvives.value = 1;
   consumeCommentaire.value = '';
   consumeIngredientSearch.value = '';
+  recalculateConsumeQuantities();
   showConsumeRecipeModal.value = true;
 };
 
@@ -164,6 +206,7 @@ const handleConfirmConsumeRecipe = async () => {
         titre: consumeTitre.value.trim(),
         convives: consumeConvives.value || 1,
         ingredients_consommes: [...consumeIngredients.value],
+        quantites_consommees: { ...consumeIngredientQuantities.value },
         stock_decremente: false,
         commentaire: consumeCommentaire.value.trim()
       },
@@ -351,29 +394,43 @@ const getIngredientNames = (ingIds: string[]) => {
                 <div class="form-group flex-1 ml-3 col-convives">
                   <label for="consumeRecConvives">Parts</label>
                   <div class="quantity-control">
-                    <button type="button" class="btn btn-secondary btn-sm" aria-label="Retirer une part" @click="consumeConvives = Math.max(1, Number(consumeConvives) - 1)">−</button>
-                    <input id="consumeRecConvives" v-model.number="consumeConvives" type="number" class="form-control" min="1" />
-                    <button type="button" class="btn btn-secondary btn-sm" aria-label="Ajouter une part" @click="consumeConvives = Number(consumeConvives || 0) + 1">+</button>
+                    <button type="button" class="btn btn-secondary btn-sm" aria-label="Retirer une part" @click="updateConsumeConvives(-1)">−</button>
+                    <input id="consumeRecConvives" v-model.number="consumeConvives" @input="recalculateConsumeQuantities" type="number" class="form-control" min="1" />
+                    <button type="button" class="btn btn-secondary btn-sm" aria-label="Ajouter une part" @click="updateConsumeConvives(1)">+</button>
                   </div>
                 </div>
               </div>
 
-              <!-- Custom Ingredients selector -->
+              <!-- Custom Ingredients selector with calculated & adjustable quantities -->
               <div class="form-group mt-3">
-                <label>Ingrédients consommés pour cette fois</label>
-                <p class="field-tip">Ajuste la liste des ingrédients réellement utilisés pour ce repas.</p>
+                <label>Ingrédients & quantités totales pour {{ consumeConvives }} part{{ consumeConvives > 1 ? 's' : '' }}</label>
+                <p class="field-tip">Les quantités totales sont pré-calculées. Tu peux ajuster chaque quantité totale selon tes besoins réels :</p>
                 <input v-model="consumeIngredientSearch" type="search" class="form-control mb-2" placeholder="Rechercher un ingrédient…" />
                 <div class="ingredients-selection-list">
-                  <label v-for="item in searchedConsumeStockItems" :key="item.id" class="checkbox-container export-item">
-                    <input type="checkbox" :value="item.id" v-model="consumeIngredients" />
-                    <span class="checkmark"></span>
-                    <span class="label-text">
-                      {{ item.data.nom }} 
-                      <span class="text-sub text-xs">
-                        (Reste : {{ item.data.quantite || 0 }} {{ item.data.unite || 'unité' }})
+                  <div v-for="item in searchedConsumeStockItems" :key="item.id" class="ingredient-select-row flex-row justify-between align-center p-2 mb-1 border-bottom">
+                    <label class="checkbox-container export-item mb-0 flex-1">
+                      <input type="checkbox" :value="item.id" v-model="consumeIngredients" />
+                      <span class="checkmark"></span>
+                      <span class="label-text">
+                        <strong>{{ item.data.nom }}</strong>
+                        <span class="text-sub text-xs block">
+                          (Reste : {{ item.data.quantite || 0 }} {{ item.data.unite || 'unité' }})
+                        </span>
                       </span>
-                    </span>
-                  </label>
+                    </label>
+                    <div v-if="consumeIngredients.includes(item.id!)" class="ingredient-qty-input flex-row align-center gap-1">
+                      <span class="text-xs text-sub">Total :</span>
+                      <input 
+                        type="number" 
+                        step="any" 
+                        min="0" 
+                        v-model.number="consumeIngredientQuantities[item.id!]" 
+                        class="form-control input-xs font-bold"
+                        style="width: 75px;" 
+                      />
+                      <span class="text-xs text-muted">{{ item.data.unite || 'portion' }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -420,14 +477,30 @@ const getIngredientNames = (ingIds: string[]) => {
               </div>
 
               <div class="form-group mt-3">
-                <label>Ingrédients requis</label>
+                <label>Ingrédients requis & quantité par part</label>
+                <p class="field-tip">Coche un ingrédient et renseigne la quantité par personne :</p>
                 <input v-model="ingredientSearch" type="search" class="form-control mb-2" placeholder="Rechercher un ingrédient…" />
                 <div class="ingredients-selection-list">
-                  <label v-for="item in searchedFoodStockItems" :key="item.id" class="checkbox-container export-item">
-                    <input type="checkbox" :value="item.id" v-model="formIngredients" />
-                    <span class="checkmark"></span>
-                    <span class="label-text">{{ item.data.nom }}</span>
-                  </label>
+                  <div v-for="item in searchedFoodStockItems" :key="item.id" class="ingredient-select-row flex-row justify-between align-center p-2 mb-1 border-bottom">
+                    <label class="checkbox-container export-item mb-0 flex-1">
+                      <input type="checkbox" :value="item.id" v-model="formIngredients" @change="onIngredientCheckChanged(item.id!)" />
+                      <span class="checkmark"></span>
+                      <span class="label-text font-bold">{{ item.data.nom }}</span>
+                    </label>
+                    <div v-if="formIngredients.includes(item.id!)" class="ingredient-qty-input flex-row align-center gap-1">
+                      <span class="text-xs text-sub">Qté / part :</span>
+                      <input 
+                        type="number" 
+                        step="any" 
+                        min="0" 
+                        v-model.number="formIngredientQuantities[item.id!]" 
+                        class="form-control input-xs"
+                        style="width: 70px;" 
+                        placeholder="1" 
+                      />
+                      <span class="text-xs text-muted">{{ item.data.unite || 'portion' }}</span>
+                    </div>
+                  </div>
                   <p v-if="foodStockItems.length === 0" class="field-tip error-text">Aucun ingrédient alimentaire en stock disponible. Crée des fiches dans l'onglet <strong>Stocks</strong> d'abord.</p>
                 </div>
               </div>

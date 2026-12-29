@@ -27,6 +27,7 @@ const teamAssignments = ref<Record<number, string[]>>({ 1: [], 2: [] });
 const newPlayerName = ref('');
 const players = ref<string[]>([]);
 const selectedWinners = ref<string[]>([]);
+const hasManuallyModifiedWinner = ref(false);
 const filteredGames = computed(() => {
   const query = gameSearch.value.trim().toLocaleLowerCase('fr');
   return games.value.filter(g => !query || String(g.data.nom || '').toLocaleLowerCase('fr').includes(query));
@@ -71,7 +72,10 @@ onMounted(() => {
   if (savedSession) {
     try {
       activeGameDetails.value = JSON.parse(savedSession);
-      selectedWinners.value = activeGameDetails.value.winners || [];
+      if (activeGameDetails.value.winners && activeGameDetails.value.winners.length > 0) {
+        selectedWinners.value = activeGameDetails.value.winners;
+        hasManuallyModifiedWinner.value = true;
+      }
       activeGameDetails.value.scoreMode ||= 'points';
       activeGameDetails.value.trackRounds ??= true;
       activeGameDetails.value.participantKind ||= 'individuel';
@@ -81,6 +85,9 @@ onMounted(() => {
       activeGameDetails.value.roster ||= [...activeGameDetails.value.players];
       activeGameDetails.value.teams ||= [];
       activeGameDetails.value.limitOutcome ||= 'gagnant';
+      if (!hasManuallyModifiedWinner.value) {
+        updateAutoWinner();
+      }
     } catch (e) {
       console.error('Failed to parse saved session:', e);
     }
@@ -175,6 +182,7 @@ const startGame = () => {
     limitOutcome: limitOutcome.value
   };
   selectedWinners.value = [];
+  hasManuallyModifiedWinner.value = false;
 
   isActiveGame.value = true;
   localStorage.setItem('bq-play-active-session', JSON.stringify(activeGameDetails.value));
@@ -280,7 +288,82 @@ const endAndSaveGame = async () => {
   }
 };
 
+// Automatically compute suggested winner(s) based on pre-established rules & conditions
+const computeSuggestedWinners = (): string[] => {
+  const pList = activeGameDetails.value.players;
+  if (!pList || pList.length === 0) return [];
+
+  // Coop mode: all players win
+  if (activeGameDetails.value.participantKind === 'coop') {
+    return ['Tous les joueurs'];
+  }
+
+  // Chrono mode: not score-based
+  if (activeGameDetails.value.scoreMode === 'chrono') {
+    return [];
+  }
+
+  // Points mode: check if any score has been entered
+  const hasScores = activeGameDetails.value.trackRounds === false
+    ? Object.values(activeGameDetails.value.finalScores || {}).some(s => s !== 0)
+    : activeGameDetails.value.manches.length > 0;
+
+  if (!hasScores) return [];
+
+  const totals = playerTotals.value;
+  const limit = activeGameDetails.value.limit;
+  const outcome = activeGameDetails.value.limitOutcome;
+
+  // Rule 1: Limit reached with outcome "perdant" (loser reached threshold, lowest score wins, e.g. Skyjo / 6 qui prend / Uno)
+  if (limit && outcome === 'perdant') {
+    const overLimit = pList.filter(p => (totals[p] || 0) >= limit);
+    if (overLimit.length > 0) {
+      const underLimit = pList.filter(p => (totals[p] || 0) < limit);
+      const candidates = underLimit.length > 0 ? underLimit : pList;
+      const minScore = Math.min(...candidates.map(p => totals[p] || 0));
+      return candidates.filter(p => (totals[p] || 0) === minScore);
+    } else {
+      const minScore = Math.min(...pList.map(p => totals[p] || 0));
+      return pList.filter(p => (totals[p] || 0) === minScore);
+    }
+  }
+
+  // Rule 2: Limit reached with outcome "gagnant" (target points race, e.g. 1000 Bornes, Catan)
+  if (limit && outcome === 'gagnant') {
+    const overLimit = pList.filter(p => (totals[p] || 0) >= limit);
+    if (overLimit.length > 0) {
+      const maxScore = Math.max(...overLimit.map(p => totals[p] || 0));
+      return overLimit.filter(p => (totals[p] || 0) === maxScore);
+    } else {
+      const maxScore = Math.max(...pList.map(p => totals[p] || 0));
+      return pList.filter(p => (totals[p] || 0) === maxScore);
+    }
+  }
+
+  // Rule 3: Standard game without limit -> highest score wins
+  const maxScore = Math.max(...pList.map(p => totals[p] || 0));
+  return pList.filter(p => (totals[p] || 0) === maxScore);
+};
+
+const updateAutoWinner = () => {
+  if (!hasManuallyModifiedWinner.value) {
+    const suggested = computeSuggestedWinners();
+    selectedWinners.value = suggested;
+    activeGameDetails.value.winners = [...suggested];
+  }
+};
+
+const resetAutoWinner = () => {
+  hasManuallyModifiedWinner.value = false;
+  updateAutoWinner();
+};
+
+watch(playerTotals, () => {
+  updateAutoWinner();
+}, { deep: true });
+
 const toggleWinner = (name: string) => {
+  hasManuallyModifiedWinner.value = true;
   selectedWinners.value = selectedWinners.value.includes(name)
     ? selectedWinners.value.filter(w => w !== name)
     : [...selectedWinners.value, name];
@@ -495,8 +578,18 @@ const cancelGame = () => {
       </div>
 
       <div class="card glass mt-4">
-        <h3 class="font-bold text-sm mb-3">Résultat</h3>
-        <p class="text-xs text-muted mb-2">Coche un ou plusieurs joueurs ou équipes gagnantes. Laisse la sélection vide s’il n’y a pas de gagnant.</p>
+        <div class="flex-row justify-between align-center mb-2">
+          <h3 class="font-bold text-sm">Résultat</h3>
+          <button 
+            v-if="hasManuallyModifiedWinner" 
+            @click="resetAutoWinner" 
+            class="btn btn-neutral btn-xs"
+            title="Rétablir la pré-sélection automatique selon les scores"
+          >
+            Auto-sélectionner
+          </button>
+        </div>
+        <p class="text-xs text-muted mb-2">Le vainqueur est pré-sélectionné selon les règles du jeu. Tu peux ajuster la sélection en cliquant sur les joueurs si besoin.</p>
         <div class="players-chips-list">
           <button v-for="p in activeGameDetails.players" :key="p" class="btn" :class="selectedWinners.includes(p) ? 'btn-primary' : 'btn-secondary'" @click="toggleWinner(p)">{{ selectedWinners.includes(p) ? '✓ ' : '' }}{{ p }}</button>
         </div>

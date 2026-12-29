@@ -75,8 +75,15 @@ Ces tâches concernent l'homogénéisation de l'expérience utilisateur et de la
 
 ## Retours utilisateur traités récemment
 
+* [x] **bq-learn** : cartes passées en « Recto/Verso », ajout du mode aléatoire (Recto ou Verso avec recherche de correspondance), nom du paquet affiché en haut de la carte, révision régulière garantie pour toutes les boîtes Leitner, et plage de séance calée de 12h à 12h.
+* [x] **bq-cook** : ajout de produits habituels (sélection parmi les stocks) et non-habituels (saisie libre) dans la liste de courses ; saisie de la quantité par part par ingrédient dans les recettes, calcul automatique selon les parts à la préparation et ajustement libre des quantités totales à décompter du stock.
+* [x] **bq-play** : correction de la modification de partie dans l'historique (dé-proxification avant mise à jour IndexedDB + notification toast), et pré-sélection automatique du vainqueur selon les conditions pré-établies (score max, limite atteinte en mode gagnant ou perdant, coop) tout en restant modifiable.
+* [x] **bq-health** : bouton « Rattraper un oubli » déplacé au bas de chaque carte de traitement actif à côté du bouton de prise.
 * [x] **bq-learn** : lancement des séances réparé, decks modifiables (nom et description), sélection conservée pendant les modifications de cartes.
 * [x] **Assistant Gemini** : conversations et propositions conservées par app jusqu’à « Terminer la tâche » ; accès déplacé près du bouton d’enregistrement de la configuration.
 * [x] **bq-cloth** : données proposées par Gemini dé-proxifiées avant écriture IndexedDB.
 * [x] **bq-watch** : actions « Je l’ai vu », dupliquer et supprimer remplacées par des icônes compactes dans « À voir ».
 * [x] **Sync Google Drive** : périmètre des données filtré par app dans le fichier commun, fusion limitée aux lignes modifiées et upload évité si rien n’a changé. `bq-graph` conserve toutes les collections et l’inbox financière reste partagée entre les apps qui l’utilisent.
+
+## Retours utilisateur à traiter
+*(Tous les retours utilisateur actuels ont été traités)*

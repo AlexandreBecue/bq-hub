@@ -5,23 +5,60 @@ export const DECKS_COL_ID = 'col-b7k4m1q8t';  // bq-learn - decks
 export const CARDS_COL_ID = 'col-f9p2v6x3z';  // bq-learn - flashcards
 
 /**
- * Checks if a card is due for review based on its box and last exam timestamp.
- * Uses 20-hour day intervals (standard SRS practice) to avoid review times shifting later daily.
+ * Calcule l'index du cycle de révision pour un timestamp donné.
+ * La plage d'une journée de révision est définie de 12h00 à 12h00 :
+ * - Une séance à 00h10 avant de dormir appartient au cycle de la veille au soir.
+ * - La séance du lendemain à 23h30 appartient au cycle suivant (après 12h).
  */
+export function getRevisionCycleDay(timestamp: number = Date.now()): number {
+  // Décalage de 12 heures pour caler le début de cycle à 12h00 locale
+  const shifted = new Date(timestamp - 12 * 3600 * 1000);
+  const year = shifted.getFullYear();
+  const month = shifted.getMonth();
+  const day = shifted.getDate();
+  return Math.floor(Date.UTC(year, month, day) / (24 * 3600 * 1000));
+}
 
+/**
+ * Intervalles standards par boîte Leitner (en cycles journaliers de 12h à 12h) :
+ * - Boîte 1 : 1 jour (tous les jours)
+ * - Boîte 2 : 2 jours
+ * - Boîte 3 : 4 jours
+ * - Boîte 4 : 7 jours (1 semaine)
+ * - Boîte 5 : 14 jours (2 semaines)
+ */
+export const LEITNER_BOX_INTERVALS: Record<number, number> = {
+  1: 1,
+  2: 2,
+  3: 4,
+  4: 7,
+  5: 14
+};
+
+/**
+ * Checks if a card is due for review based on its Leitner box and last exam cycle.
+ * Respecte la plage de 12h à 12h et garantit la révision régulière des cartes en dehors du paquet 1.
+ */
 export function isCardDue(card: RecordEntry): boolean {
   if (card.deletedAt) return false;
   
   const lastExam = Number(card.data.dernier_examen) || 0;
   if (!lastExam) return true; // Never reviewed = always due!
 
-  const intervalDays = Number(card.data.interval) || 0;
-  if (intervalDays === 0) return true;
+  const box = Math.min(5, Math.max(1, Math.floor(Number(card.data.box) || 1)));
+  const boxStandardInterval = LEITNER_BOX_INTERVALS[box] || 1;
+  const intervalDays = Math.min(
+    boxStandardInterval,
+    Number(card.data.interval) || boxStandardInterval
+  );
 
-  const now = Date.now();
-  const oneDayMs = 20 * 3600 * 1000; // 20 hours Day standard
-  
-  return now - lastExam >= intervalDays * oneDayMs;
+  if (intervalDays <= 0) return true;
+
+  const currentCycle = getRevisionCycleDay();
+  const lastExamCycle = getRevisionCycleDay(lastExam);
+  const diffCycles = currentCycle - lastExamCycle;
+
+  return diffCycles >= intervalDays;
 }
 
 export function calculateSM2(q: number, repetitions: number, interval: number, easeFactor: number) {

@@ -5,6 +5,7 @@ import {
   getDecksRecords, 
   getCardsRecords, 
   isCardDue,
+  LEITNER_BOX_INTERVALS,
   calculateSM2
 } from '../db/queries';
 import { ArrowLeft, Award, RotateCcw, BookOpen, Brain, ShieldCheck, X, AlertCircle, Check } from '@lucide/vue';
@@ -24,10 +25,27 @@ const currentCardIndex = ref(0);
 const isFlipped = ref(false);
 const isFreeMode = ref(false); // Mode libre if no cards are due
 
+// Random side mode (Recto / Verso)
+const isRandomSideMode = ref(localStorage.getItem('bq-learn-random-mode') === 'true');
+const isCurrentCardReversed = ref(false);
+
 // Session Stats
 const successCount = ref(0);
 const totalReviewed = ref(0);
 const isSessionFinished = ref(false);
+
+const updateCurrentCardSide = () => {
+  if (isRandomSideMode.value) {
+    isCurrentCardReversed.value = Math.random() < 0.5;
+  } else {
+    isCurrentCardReversed.value = false;
+  }
+};
+
+const onToggleRandomMode = () => {
+  localStorage.setItem('bq-learn-random-mode', String(isRandomSideMode.value));
+  updateCurrentCardSide();
+};
 
 const loadData = async () => {
   isLoading.value = true;
@@ -64,6 +82,7 @@ const startSession = (forceFreeMode = false) => {
 
   // Shuffle cards randomly for optimal spaced repetition !
   sessionCards.value = filtered.sort(() => Math.random() - 0.5);
+  updateCurrentCardSide();
 };
 
 onMounted(() => {
@@ -79,6 +98,12 @@ const activeDeckName = computed(() => {
 const currentCard = computed(() => {
   if (sessionCards.value.length === 0 || currentCardIndex.value >= sessionCards.value.length) return null;
   return sessionCards.value[currentCardIndex.value];
+});
+
+const currentCardDeckName = computed(() => {
+  if (!currentCard.value) return '';
+  const deck = decks.value.find(d => d.id === currentCard.value?.data.deck_id);
+  return deck ? deck.data.nom : activeDeckName.value;
 });
 
 // Flip card
@@ -100,7 +125,9 @@ const handleVerdict = async (q: number) => {
   const nextBox = q === 5 ? Math.min(5, currentBox + 1) : q === 3 ? currentBox : 1;
   const reviewedAt = Date.now();
 
-  const { repetitions: nextRepetitions, interval: nextInterval, easeFactor: nextEaseFactor } = calculateSM2(q, currentRepetitions, currentInterval, currentEaseFactor);
+  const { repetitions: nextRepetitions, interval: calculatedInterval, easeFactor: nextEaseFactor } = calculateSM2(q, currentRepetitions, currentInterval, currentEaseFactor);
+  // Guarantee regular Leitner box interval
+  const nextInterval = LEITNER_BOX_INTERVALS[nextBox] || calculatedInterval || 1;
 
   if (q === 5) {
     successCount.value++;
@@ -130,6 +157,7 @@ const handleVerdict = async (q: number) => {
         isSessionFinished.value = true;
       } else {
         currentCardIndex.value++;
+        updateCurrentCardSide();
       }
     }, 250); // slight delay to allow card to flip back before changing content
   } catch (err) {
@@ -175,11 +203,17 @@ const quitSession = () => {
 
     <!-- SCREEN 2: Session active (Interactive 3D CSS Flashcard) -->
     <div v-else-if="!isSessionFinished && currentCard" class="active-revision-container">
-      <!-- Progression Bar -->
-      <div class="progress-container mb-4 text-center">
-        <span class="text-xs text-muted font-bold block mb-1 uppercase">
-          Carte {{ currentCardIndex + 1 }} / {{ sessionCards.length }}
-        </span>
+      <!-- Progression Bar & Random Side Toggle -->
+      <div class="progress-container mb-4">
+        <div class="flex-row justify-between align-center mb-2 flex-wrap gap-2">
+          <span class="text-xs text-muted font-bold uppercase">
+            Carte {{ currentCardIndex + 1 }} / {{ sessionCards.length }}
+          </span>
+          <label class="random-mode-toggle flex-row align-center gap-1 text-xs font-bold text-sub cursor-pointer">
+            <input type="checkbox" v-model="isRandomSideMode" @change="onToggleRandomMode" />
+            <span>Mode aléatoire (Recto / Verso)</span>
+          </label>
+        </div>
         <div class="progress-bar-track">
           <div 
             class="progress-bar-fill" 
@@ -191,22 +225,36 @@ const quitSession = () => {
       <!-- 3D FLIP CARD INTERFACE -->
       <div class="flashcard-3d-wrapper" @click="flipCard">
         <div class="flashcard-inner" :class="{ 'flipped': isFlipped }">
-          <!-- Recto (Front): Question -->
+          <!-- Face avant : Recto (ou Verso si inversé) -->
           <div class="card glass flashcard-face flashcard-front">
-            <span class="face-badge font-bold text-xs uppercase text-primary mb-4 block">Question</span>
-            <div class="card-text-content">
-              {{ currentCard.data.question }}
+            <div class="face-header flex-row justify-between align-center mb-3">
+              <span class="badge badge-primary text-xs font-bold">{{ currentCardDeckName }}</span>
+              <span class="face-badge font-bold text-xs uppercase text-primary">
+                {{ isCurrentCardReversed ? 'Verso' : 'Recto' }}
+              </span>
             </div>
-            <p class="tap-to-flip text-xs text-muted italic mt-4 block text-center">Tapote la carte pour la retourner...</p>
+            <div class="card-text-content">
+              {{ isCurrentCardReversed ? currentCard.data.reponse : currentCard.data.question }}
+            </div>
+            <p class="tap-to-flip text-xs text-muted italic mt-4 block text-center">
+              Tapote pour afficher le {{ isCurrentCardReversed ? 'recto' : 'verso' }}...
+            </p>
           </div>
 
-          <!-- Verso (Back): Answer -->
+          <!-- Face arrière : Verso (ou Recto si inversé) -->
           <div class="card glass flashcard-face flashcard-back">
-            <span class="face-badge font-bold text-xs uppercase text-sub mb-4 block">Réponse</span>
-            <div class="card-text-content">
-              {{ currentCard.data.reponse }}
+            <div class="face-header flex-row justify-between align-center mb-3">
+              <span class="badge badge-secondary text-xs font-bold">{{ currentCardDeckName }}</span>
+              <span class="face-badge font-bold text-xs uppercase text-sub">
+                {{ isCurrentCardReversed ? 'Recto' : 'Verso' }}
+              </span>
             </div>
-            <p class="tap-to-flip text-xs text-muted italic mt-4 block text-center">Clique pour revoir la question...</p>
+            <div class="card-text-content">
+              {{ isCurrentCardReversed ? currentCard.data.question : currentCard.data.reponse }}
+            </div>
+            <p class="tap-to-flip text-xs text-muted italic mt-4 block text-center">
+              Clique pour revoir le {{ isCurrentCardReversed ? 'verso' : 'recto' }}...
+            </p>
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { db, type RecordEntry } from '../db/index';
 import { 
   getPartiesRecords, 
@@ -7,6 +7,9 @@ import {
 } from '../db/queries';
 import { Award, ShieldAlert, ChevronDown, ChevronUp, Trash2, Crown, Edit2, X, Copy } from '@lucide/vue';
 import { duplicateRecord } from '@bq/theme/duplicateRecord';
+import { useToast } from '@bq/theme/useToast';
+
+const toast = useToast();
 
 const parties = ref<RecordEntry[]>([]);
 const isLoading = ref(true);
@@ -19,12 +22,24 @@ const isEditModalOpen = ref(false);
 const editingParty = ref<RecordEntry | null>(null);
 const editFormDate = ref('');
 const editFormWinner = ref('');
+const editFormChrono = ref('');
 const editFormScores = ref<Record<string, number>>({});
+
+const editPartyEntities = computed(() => {
+  if (!editingParty.value) return [];
+  const ent = editingParty.value.data.entites_score;
+  if (Array.isArray(ent) && ent.length > 0) return ent;
+  const part = editingParty.value.data.participants;
+  if (Array.isArray(part) && part.length > 0) return part;
+  if (typeof part === 'string' && part) return part.split(',').map(s => s.trim()).filter(Boolean);
+  return Object.keys(editFormScores.value);
+});
 
 const openEditParty = (p: RecordEntry) => {
   editingParty.value = p;
   editFormDate.value = p.data.date || new Date().toISOString().split('T')[0];
   editFormWinner.value = p.data.vainqueur || '';
+  editFormChrono.value = p.data.chrono_final || '';
   editFormScores.value = { ...parseJson(p.data.scores_finaux, {}) };
   isEditModalOpen.value = true;
 };
@@ -32,20 +47,25 @@ const openEditParty = (p: RecordEntry) => {
 const handleSavePartyEdit = async () => {
   if (!editingParty.value?.id) return;
   try {
+    const rawData = JSON.parse(JSON.stringify(editingParty.value.data));
+    rawData.date = editFormDate.value;
+    rawData.vainqueur = editFormWinner.value || 'Personne';
+    if (rawData.type_score === 'chrono') {
+      rawData.chrono_final = editFormChrono.value;
+    } else {
+      rawData.scores_finaux = JSON.stringify(editFormScores.value);
+    }
     await db.records.update(editingParty.value.id, {
-      data: {
-        ...editingParty.value.data,
-        date: editFormDate.value,
-        vainqueur: editFormWinner.value,
-        scores_finaux: JSON.stringify(editFormScores.value)
-      },
+      data: rawData,
       updatedAt: Date.now()
     });
+    toast.success('Partie modifiée avec succès.');
     isEditModalOpen.value = false;
     editingParty.value = null;
-    loadData();
+    await loadData();
   } catch (err) {
     console.error('Erreur lors de la modification de la partie:', err);
+    toast.error('Erreur lors de la modification de la partie.');
   }
 };
 
@@ -68,7 +88,9 @@ const toggleUnfold = (id: string) => {
   unfoldedSessions.value[id] = !unfoldedSessions.value[id];
 };
 
-const parseJson = (str: string, fallback: any = {}) => {
+const parseJson = (str: any, fallback: any = {}) => {
+  if (!str) return fallback;
+  if (typeof str === 'object') return str;
   try {
     return JSON.parse(str || '{}');
   } catch (e) {
@@ -230,13 +252,19 @@ const handleDuplicateParty = async (party: RecordEntry) => {
           <div class="form-group mb-3">
             <label>Vainqueur de la partie *</label>
             <select v-model="editFormWinner" class="select">
-              <option v-for="plyr in editingParty.data.participants" :key="plyr" :value="plyr">{{ plyr }}</option>
+              <option value="Personne">Personne</option>
+              <option v-for="plyr in editPartyEntities" :key="plyr" :value="plyr">{{ plyr }}</option>
+              <option v-if="editFormWinner && editFormWinner !== 'Personne' && !editPartyEntities.includes(editFormWinner)" :value="editFormWinner">{{ editFormWinner }}</option>
             </select>
           </div>
-          <div class="form-group">
-            <label class="mb-2 block font-bold text-xs uppercase text-sub">Scores finaux par joueur</label>
+          <div v-if="editingParty.data.type_score === 'chrono'" class="form-group">
+            <label>Chrono final</label>
+            <input v-model="editFormChrono" type="text" class="input" placeholder="Ex : 12 min 34 s" />
+          </div>
+          <div v-else class="form-group">
+            <label class="mb-2 block font-bold text-xs uppercase text-sub">Scores finaux</label>
             <div class="grid grid-2 gap-2">
-              <div v-for="plyr in editingParty.data.participants" :key="plyr" class="form-group">
+              <div v-for="plyr in editPartyEntities" :key="plyr" class="form-group">
                 <label class="text-xs">{{ plyr }}</label>
                 <input v-model.number="editFormScores[plyr]" type="number" class="input" />
               </div>
