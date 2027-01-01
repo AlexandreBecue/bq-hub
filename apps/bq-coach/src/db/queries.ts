@@ -442,21 +442,30 @@ export async function seedDefaultWeeklyProgramme() {
 export async function getWeeklyProgramme(): Promise<Record<number, DayWorkout>> {
   const records = await db.records.where('collectionId').equals(COACH_PROGRAMME_COL_ID).toArray();
   const programme: Record<number, DayWorkout> = {};
+  const latestRecordByDay = new Map<number, RecordEntry>();
 
   // Initialize with rest defaults
   for (let i = 0; i <= 6; i++) {
     programme[i] = { type: 'rest' };
   }
 
+  // Older versions could create a second record for a day when its ID differed
+  // from the hard-coded ID. Pick the most recently saved record in that case.
   for (const rec of records) {
     if (rec.deletedAt) continue;
     const dayId = Number(rec.data.jour_id);
-    if (!isNaN(dayId) && rec.data.details_json) {
-      try {
-        programme[dayId] = JSON.parse(rec.data.details_json) as DayWorkout;
-      } catch (e) {
-        console.error(`Erreur de parsing JSON pour le jour ${dayId}:`, e);
-      }
+    if (Number.isNaN(dayId) || !rec.data.details_json) continue;
+    const previous = latestRecordByDay.get(dayId);
+    if (!previous || (rec.updatedAt || rec.createdAt || 0) >= (previous.updatedAt || previous.createdAt || 0)) {
+      latestRecordByDay.set(dayId, rec);
+    }
+  }
+
+  for (const [dayId, rec] of latestRecordByDay) {
+    try {
+      programme[dayId] = JSON.parse(rec.data.details_json) as DayWorkout;
+    } catch (e) {
+      console.error(`Erreur de parsing JSON pour le jour ${dayId}:`, e);
     }
   }
 
@@ -477,20 +486,33 @@ export async function saveDayWorkout(dayId: number, workout: DayWorkout) {
   else if (workout.type === 'hybrid') typeLabel = 'Hybride';
 
   const dayName = DAYS_NAMES[dayId];
-  const recordId = COACH_PROGRAM_RECORD_IDS[dayId] || `rec-${generateId()}`;
+  const matchingRecords = (await db.records.where('collectionId').equals(COACH_PROGRAMME_COL_ID).toArray())
+    .filter(record => !record.deletedAt && Number(record.data.jour_id) === dayId);
+  const now = Date.now();
+  const data = {
+    jour_id: dayId,
+    jour_nom: dayName,
+    type: typeLabel,
+    titre: title,
+    details_json: JSON.stringify(workout)
+  };
+
+  if (matchingRecords.length) {
+    // Update every legacy duplicate so none can shadow the newly saved workout.
+    await db.records.bulkPut(matchingRecords.map(record => ({
+      ...record,
+      data,
+      updatedAt: now
+    })));
+    return;
+  }
 
   const record: RecordEntry = {
-    id: recordId,
+    id: COACH_PROGRAM_RECORD_IDS[dayId] || `rec-${generateId()}`,
     collectionId: COACH_PROGRAMME_COL_ID,
-    data: {
-      jour_id: dayId,
-      jour_nom: dayName,
-      type: typeLabel,
-      titre: title,
-      details_json: JSON.stringify(workout)
-    },
-    createdAt: Date.now(),
-    updatedAt: Date.now()
+    data,
+    createdAt: now,
+    updatedAt: now
   };
 
   await db.records.put(record);
