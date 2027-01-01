@@ -34,7 +34,7 @@ export function generateId(): string {
 
 // Wrapped compatibility helper for Export
 export async function exportDatabase(collectionIds?: string[]): Promise<string> {
-  return _exportDatabase(db, collectionIds);
+  return _exportDatabase(db, collectionIds, { appPrefix: 'bq-graph' });
 }
 
 export interface ImportResult {

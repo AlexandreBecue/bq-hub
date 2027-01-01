@@ -35,7 +35,7 @@ export function generateId(): string {
 
 // Compatibility helpers for Import/Export
 export async function exportDatabase(collectionIds?: string[]): Promise<string> {
-  return _exportDatabase(db, collectionIds);
+  return _exportDatabase(db, collectionIds, { appPrefix: 'bq-watch' });
 }
 
 export async function importDatabase(jsonText: string): Promise<{ success: boolean; error?: string; merged?: boolean }> {

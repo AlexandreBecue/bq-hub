@@ -159,22 +159,26 @@ export async function exportDatabase(
     templates = templates.filter(t => !t.deletedAt);
   }
 
-  // 2. Filter by appPrefix (unless bq-graph or empty)
-  if (opts.appPrefix && opts.appPrefix !== 'bq-graph') {
+  // 2. Scope the export to the requested app, then apply any explicit selection.
+  // bq-graph is the global app and intentionally exports all collections.
+  let filterSet: Set<string> | undefined;
+  if (opts.appPrefix && opts.appPrefix.toLowerCase() !== 'bq-graph') {
     const prefix = opts.appPrefix.toLowerCase();
-    const appCols = collections.filter(c => c.name.toLowerCase().startsWith(prefix));
-    const appColIds = new Set(appCols.map(c => c.id));
-
-    collections = appCols;
-    records = records.filter(r => appColIds.has(r.collectionId));
-    views = views.filter(v => appColIds.has(v.collectionId));
-    templates = templates.filter(t => appColIds.has(t.collectionId));
-  } else if (opts.collectionIds && opts.collectionIds.length > 0) {
-    const filterSet = new Set(opts.collectionIds);
-    collections = collections.filter(c => filterSet.has(c.id));
-    records = records.filter(r => filterSet.has(r.collectionId));
-    views = views.filter(v => filterSet.has(v.collectionId));
-    templates = templates.filter(t => filterSet.has(t.collectionId));
+    filterSet = new Set(collections
+      .filter(c => c.name.toLowerCase().startsWith(prefix))
+      .map(c => c.id));
+  }
+  if (opts.collectionIds?.length) {
+    const selectedIds = new Set(opts.collectionIds);
+    filterSet = filterSet
+      ? new Set([...filterSet].filter(id => selectedIds.has(id)))
+      : selectedIds;
+  }
+  if (filterSet) {
+    collections = collections.filter(c => filterSet!.has(c.id));
+    records = records.filter(r => filterSet!.has(r.collectionId));
+    views = views.filter(v => filterSet!.has(v.collectionId));
+    templates = templates.filter(t => filterSet!.has(t.collectionId));
   }
 
   const localSettings: Record<string, string> = {};
